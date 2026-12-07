@@ -100,6 +100,7 @@ fun <T> LoadedCard(
     cacheKey: String? = null,
     today: () -> LocalDate = LocalDate::now,
     initial: (() -> CardState<T>)? = null,
+    contentModifier: (T) -> Modifier = { Modifier },
     content: @Composable (T) -> Unit,
 ) {
     var state by remember {
@@ -122,12 +123,14 @@ fun <T> LoadedCard(
             }
         }
     }
+    val activeModifier = (state as? CardState.Content<T>)?.let { contentModifier(it.value) } ?: Modifier
     Column(
         modifier
             .fillMaxWidth()
             .clip(DarkIOShapes.Lg)
             .background(DarkIOColors.SurfaceGlass)
             .border(DarkIOSize.LineWidth, DarkIOColors.Line, DarkIOShapes.Lg)
+            .then(activeModifier)
             .padding(horizontal = DarkIOSpace.S4, vertical = verticalPadding),
     ) {
         when (val s = state) {
