@@ -151,6 +151,13 @@
     <string name="tip_copied">kopieret til udklipsholder</string>
     <string name="tip_copy">kopiér dagens tip</string>
     <string name="tip_today_label">// dagens tip</string>
+    <string name="tip_notification_label">// seneste notifikation</string>
+    <string name="tip_switch_to_notification">notifikation</string>
+    <string name="tip_switch_to_tip">tip</string>
+    <string name="tip_notification_empty">// ingen aktive notifikationer_</string>
+    <string name="tip_mode_to_notification_desc">Skift til seneste notifikation</string>
+    <string name="tip_mode_to_tip_desc">Skift til dagens tip</string>
+    <string name="tip_notification_grant_desc">Giv adgang til notifikationer</string>
     <string name="ai_today_label">// ai i dag</string>
     <string name="ai_grant_access">giv adgang til brugsdata</string>
     <string name="ai_no_conversations">deler ingen samtaler</string>
