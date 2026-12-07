@@ -116,7 +116,7 @@ private fun DockItem(app: AppEntry, index: Int, tag: String, dragAfterLongPress:
                     detectDragGesturesAfterLongPress(
                         onDragStart = { longPressed = true },
                         onDragEnd = { if (still()) { dragX = 0f; latestMenu(app) } else end(); done() },
-                        onDragCancel = { if (still()) latestMenu(app); dragX = 0f; done() },
+                        onDragCancel = { dragX = 0f; done() },
                         onDrag = { change, amount -> change.consume(); dragX += amount.x },
                     )
                 } else {
