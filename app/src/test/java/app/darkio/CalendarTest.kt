@@ -4,13 +4,19 @@ import app.darkio.dashboard.CalendarEvent
 import app.darkio.dashboard.CardState
 import app.darkio.dashboard.formatEventTime
 import app.darkio.dashboard.loadCalendarCardState
+import app.darkio.dashboard.openCalendarApp
+import app.darkio.dashboard.openCalendarWithFallback
 import app.darkio.dashboard.selectNextEvent
+import android.content.Context
+import android.content.ContextWrapper
 import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CalendarTest {
@@ -229,5 +235,70 @@ class CalendarTest {
         // Default nowMillis is System.currentTimeMillis(), same day -> formats as HH:mm
         val formatted = formatEventTime(event)
         assertEquals(5, formatted.length)
+    }
+
+    @Test
+    fun openCalendarWithFallbackUsesPrimaryWithoutCallingFallbackWhenPrimarySucceeds() {
+        var primaryCalls = 0
+        var fallbackCalls = 0
+
+        val opened = openCalendarWithFallback(
+            openPrimary = { primaryCalls++ },
+            openFallback = { fallbackCalls++ },
+        )
+
+        assertTrue(opened)
+        assertEquals(1, primaryCalls)
+        assertEquals(0, fallbackCalls)
+    }
+
+    @Test
+    fun openCalendarWithFallbackUsesFallbackWhenPrimaryThrows() {
+        var primaryCalls = 0
+        var fallbackCalls = 0
+
+        val opened = openCalendarWithFallback(
+            openPrimary = {
+                primaryCalls++
+                throw IllegalStateException("Ingen standard kalender")
+            },
+            openFallback = { fallbackCalls++ },
+        )
+
+        assertTrue(opened)
+        assertEquals(1, primaryCalls)
+        assertEquals(1, fallbackCalls)
+    }
+
+    @Test
+    fun openCalendarWithFallbackReturnsFalseWithoutCrashWhenBothThrow() {
+        var primaryCalls = 0
+        var fallbackCalls = 0
+
+        val opened = openCalendarWithFallback(
+            openPrimary = {
+                primaryCalls++
+                throw IllegalStateException("Ingen primær kalender")
+            },
+            openFallback = {
+                fallbackCalls++
+                throw IllegalStateException("Ingen fallback kalender")
+            },
+        )
+
+        assertFalse(opened)
+        assertEquals(1, primaryCalls)
+        assertEquals(1, fallbackCalls)
+    }
+
+    @Test
+    fun openCalendarAppNeverCrashesOnUnavailableContext() {
+        val field = sun.misc.Unsafe::class.java.getDeclaredField("theUnsafe")
+        field.isAccessible = true
+        val unsafe = field.get(null) as sun.misc.Unsafe
+        val dummyContext = unsafe.allocateInstance(ContextWrapper::class.java) as Context
+
+        val opened = openCalendarApp(dummyContext, nowMillis)
+        assertFalse(opened)
     }
 }

@@ -3,10 +3,13 @@ package app.darkio.dashboard
 import android.Manifest
 import android.content.ContentUris
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.provider.CalendarContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -16,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
@@ -23,6 +27,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.core.content.ContextCompat
 import app.darkio.R
 import app.darkio.ui.theme.DarkIOColors
+import app.darkio.ui.theme.DarkIOSize
 import app.darkio.ui.theme.DarkIOType
 import java.time.Instant
 import java.time.LocalDateTime
@@ -214,9 +219,53 @@ suspend fun loadCalendarCardState(
     }
 }
 
+internal fun openCalendarWithFallback(
+    openPrimary: () -> Unit,
+    openFallback: () -> Unit,
+): Boolean =
+    try {
+        openPrimary()
+        true
+    } catch (_: Throwable) {
+        try {
+            openFallback()
+            true
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+/**
+ * Åbner telefonens standard kalender-app.
+ * Prøver først med `CATEGORY_APP_CALENDAR`, derefter `CalendarContract.CONTENT_URI` (time),
+ * og ignorerer fejl sikkert hvis ingen kalender-app er installeret.
+ */
+fun openCalendarApp(
+    context: Context,
+    nowMillis: Long = System.currentTimeMillis(),
+): Boolean = openCalendarWithFallback(
+    openPrimary = {
+        val intent = Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+    },
+    openFallback = {
+        val timeUri = CalendarContract.CONTENT_URI.buildUpon().appendPath("time").let {
+            ContentUris.appendId(it, nowMillis)
+            it.build()
+        }
+        val intent = Intent(Intent.ACTION_VIEW, timeUri).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+    },
+)
+
 /**
  * Kalenderkort til side 0 ("i dag").
  * Viser næste aftale de næste 24 timer (F3), tom tilstand ("ingen aftaler_"), eller "Giv adgang".
+ * Ved tom tilstand åbner tryk på kortet telefonens standard kalender-app.
  */
 @Composable
 fun CalendarCard(
@@ -227,6 +276,7 @@ fun CalendarCard(
     isWorkHours: Boolean = false,
     workCalendarIds: Set<Long> = emptySet(),
     testEvents: List<CalendarEvent>? = null,
+    onOpenCalendar: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val actualHasPermission = hasPermission ?: {
@@ -255,6 +305,8 @@ fun CalendarCard(
 
     val tomorrowFormat = stringResource(R.string.calendar_tomorrow)
     val allDayText = stringResource(R.string.calendar_all_day)
+    val openCalendarLabel = stringResource(R.string.calendar_open_app)
+    val actualOnOpenCalendar: () -> Unit = onOpenCalendar ?: { openCalendarApp(context, nowMillis()) }
 
     LoadedCard(
         load = {
@@ -271,6 +323,19 @@ fun CalendarCard(
         onGrantAccess = { launcher.launch(Manifest.permission.READ_CALENDAR) },
         needsAccessTitle = stringResource(R.string.calendar_grant_access_title),
         needsAccessExplanation = stringResource(R.string.calendar_grant_access_explanation),
+        contentModifier = { event ->
+            if (event == null) {
+                Modifier
+                    .heightIn(min = DarkIOSize.TouchMin)
+                    .clickable(
+                        role = Role.Button,
+                        onClickLabel = openCalendarLabel,
+                        onClick = actualOnOpenCalendar,
+                    )
+            } else {
+                Modifier
+            }
+        },
     ) { event ->
         if (event != null) {
             BasicText(
