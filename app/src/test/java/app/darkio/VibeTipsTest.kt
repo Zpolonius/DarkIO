@@ -3,10 +3,14 @@ package app.darkio
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import app.darkio.data.getDailyAndRecentTips
 import app.darkio.data.getOrChooseDailyTip
+import app.darkio.data.setTipShowNotification
+import app.darkio.data.tipShowNotification
 import java.io.File
 import java.time.LocalDate
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -93,5 +97,15 @@ class VibeTipsTest {
         assertTrue(data3.todayTip.isNotBlank())
         assertEquals(2, data3.recentTips.size)
         assertTrue(data3.recentTips.all { it != data3.todayTip })
+    }
+
+    @Test
+    fun tipNotificationModePreferenceRoundTrips() = runTest {
+        val store = PreferenceDataStoreFactory.create(scope = backgroundScope) { File(folder.root, "tip_mode.preferences_pb") }
+        assertFalse(store.tipShowNotification().first())
+        store.setTipShowNotification(true)
+        assertTrue(store.tipShowNotification().first())
+        store.setTipShowNotification(false)
+        assertFalse(store.tipShowNotification().first())
     }
 }
