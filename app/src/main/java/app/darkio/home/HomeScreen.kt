@@ -139,6 +139,7 @@ fun HomeScreen(
     onToggleMedia: (AppEntry, Boolean) -> Unit = { _, _ -> },
     mediaOverride: MediaNow? = null,
     onGrantMediaAccess: (() -> Unit)? = null,
+    onOpenClock: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     var resumeTick by remember { mutableIntStateOf(0) }
@@ -321,7 +322,11 @@ fun HomeScreen(
                                         .padding(top = DarkIOSpace.TopInset),
                                     verticalArrangement = Arrangement.spacedBy(DarkIOSpace.S2),
                                 ) {
-                                    if (HomeCard.Clock in settings.cards) ClockCard(Modifier.testTag("card_Clock"))
+                                    if (HomeCard.Clock in settings.cards) ClockCard(
+                                        modifier = Modifier.testTag("card_Clock"),
+                                        onClick = onOpenClock,
+                                        onLongClick = { if (canOpenSettings) settingsOpen = true },
+                                    )
                                     if (HomeCard.Calendar in settings.cards) CalendarCard(
                                         modifier = Modifier.testTag("card_Calendar"),
                                         isWorkHours = isWorkHours,

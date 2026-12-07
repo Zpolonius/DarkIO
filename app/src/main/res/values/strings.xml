@@ -68,6 +68,8 @@
     <string name="accent_sky">Himmel</string>
     <string name="card_clock">Ur</string>
     <string name="card_clock_sub">Klokkeslæt og dato</string>
+    <string name="clock_open_app">Åbn ur</string>
+    <string name="clock_open_settings">Åbn indstillinger</string>
     <string name="card_calendar">Kalender</string>
     <string name="card_calendar_sub">Næste aftale. Kræver adgang til kalenderen.</string>
     <string name="card_focus">Fokus</string>
