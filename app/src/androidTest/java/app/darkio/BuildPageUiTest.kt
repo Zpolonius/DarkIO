@@ -1,17 +1,13 @@
 package app.darkio
 
-import android.content.ClipboardManager
-import android.content.Context
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.height
 import androidx.test.platform.app.InstrumentationRegistry
 import app.darkio.dashboard.AiAppCardData
@@ -22,14 +18,13 @@ import app.darkio.data.AppEntry
 import app.darkio.data.splitApps
 import app.darkio.home.HomeScreen
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
 /**
  * F15, F17, F20: Side 3 ("byg") viser:
- * - Øverst: "ai i dag" og dagens tip (med langt tryk til kopiering)
+ * - Øverst: "ai i dag" (uden ekstra tip-kort)
  * - Nederst: AI-kort for installerede AI-apps (Claude, ChatGPT, Gemini)
  * - Knapper med mindst 44 dp højde og TalkBack-labels som "Ny chat i Claude"
  * - Ingen genvejsrække på side 3
@@ -45,7 +40,7 @@ class BuildPageUiTest {
     private val gemini = AppEntry("com.google.android.apps.bard/MainActivity#0", "Gemini")
 
     @Test
-    fun side3InHomeScreenShowsAiTodayAndTipAndNoShortcutsRow() {
+    fun side3InHomeScreenShowsAiTodayWithoutTipCardOrShortcutsRow() {
         rule.setContent {
             HomeScreen(
                 apps = splitApps(listOf(claude), emptySet()).copy(favoriteSlots = mapOf(claude.id to 0)),
@@ -64,8 +59,8 @@ class BuildPageUiTest {
         rule.waitForIdle()
 
         rule.onNodeWithTag("aiTodayCard").assertIsDisplayed()
-        rule.onNodeWithTag("buildTipCard").assertIsDisplayed()
-        rule.onNodeWithTag("buildTodayTip", useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithTag("buildTipCard").assertDoesNotExist()
+        rule.onNodeWithTag("buildTodayTip", useUnmergedTree = true).assertDoesNotExist()
 
         // Side 3 har ingen genvejsrække
         // Nabosiderne er forudkomponeret, men skjult for semantikken, så rækken findes ikke her
@@ -163,31 +158,6 @@ class BuildPageUiTest {
             "Knap højde (${buttonBounds.height.value}) skal være mindst 44 dp",
             buttonBounds.height.value >= 43.9f
         )
-    }
-
-    @Test
-    fun tipCardCopiesTipOnLongClick() {
-        rule.setContent {
-            BuildPage(
-                apps = emptyList(),
-            )
-        }
-
-        rule.onNodeWithTag("buildTipCard").performTouchInput { longClick() }
-        rule.waitForIdle()
-
-        // Tjek at udklipsholder modtog tippet
-        InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            val clip = clipboard.primaryClip
-            assertNotNull("Udklipsholder må ikke være tom", clip)
-            assertTrue("Udklipsholder skal indeholde mindst ét element", clip!!.itemCount > 0)
-            val copiedText = clip.getItemAt(0).text.toString()
-            assertTrue("Kopieret tekst må ikke være tom", copiedText.isNotBlank())
-        }
-
-        // Tjek bekræftelsestekst
-        rule.onNodeWithText("// ${context.getString(R.string.tip_copied)}_").assertIsDisplayed()
     }
 
     @Test

@@ -1,10 +1,8 @@
 package app.darkio.dashboard
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,48 +25,38 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import app.darkio.R
 import app.darkio.data.AppEntry
-import app.darkio.data.darkIoPrefs
-import app.darkio.data.getOrChooseDailyTip
 import app.darkio.drawer.AppIcon
-import app.darkio.ui.TypewriterText
 import app.darkio.ui.theme.DarkIOColors
 import app.darkio.ui.theme.DarkIOShapes
 import app.darkio.ui.theme.DarkIOSize
 import app.darkio.ui.theme.DarkIOSpace
 import app.darkio.ui.theme.DarkIOType
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneId
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
  * Side 3 ("byg"): Side for AI-apps (Claude, ChatGPT, Gemini).
- * Øverst: "ai i dag" og dagens vibe-coding-tip.
+ * Øverst: "ai i dag".
  * Nederst: AI-kort for installerede AI-apps i fast rækkefølge.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun BuildPage(
+    modifier: Modifier = Modifier,
     apps: List<AppEntry> = emptyList(),
     onLaunch: (AppEntry) -> Unit = {},
-    modifier: Modifier = Modifier,
-    now: () -> LocalDate = LocalDate::now,
     nowInstant: () -> Instant = Instant::now,
     zoneId: ZoneId = ZoneId.systemDefault(),
     loadData: (suspend (List<AppEntry>) -> AiPageData)? = null,
@@ -76,24 +64,7 @@ fun BuildPage(
     onGrantAccess: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
-    val clipboardManager = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
-    val tips = stringArrayResource(R.array.vibe_tips).toList()
-    var todayTip by remember { mutableStateOf("") }
-    var copied by remember { mutableStateOf(false) }
-
-    val currentDate = remember { now() }
-    LaunchedEffect(currentDate) {
-        val index = getOrChooseDailyTip(context.darkIoPrefs, tips, currentDate)
-        todayTip = tips.getOrNull(index) ?: tips.firstOrNull() ?: ""
-    }
-
-    LaunchedEffect(copied) {
-        if (copied) {
-            delay(2500)
-            copied = false
-        }
-    }
 
     val installedAiApps = remember(apps) { filterAiApps(apps) }
     var pageData by remember { mutableStateOf<AiPageData?>(null) }
@@ -127,7 +98,7 @@ fun BuildPage(
     val formatDuration: (Long) -> String = { ms -> formatScreenTime(ms, hoursMinutesFmt, hoursFmt, minutesFmt) }
 
     Box(modifier.fillMaxSize()) {
-        // Øverste zone (læsezonen): "ai i dag" + dagens tip
+        // Øverste zone (læsezonen): "ai i dag"
         Column(
             Modifier
                 .align(Alignment.TopCenter)
@@ -167,49 +138,6 @@ fun BuildPage(
                             else it
                         },
                 )
-            }
-
-            // Kort 2: Dagens tip (langt tryk kopierer)
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(DarkIOShapes.Lg)
-                    .background(DarkIOColors.SurfaceGlass)
-                    .border(DarkIOSize.LineWidth, DarkIOColors.Line, DarkIOShapes.Lg)
-                    .padding(DarkIOSpace.S4)
-                    .combinedClickable(
-                        role = Role.Button,
-                        onClick = {},
-                        onLongClick = {
-                            if (todayTip.isNotEmpty()) {
-                                clipboardManager.setText(AnnotatedString(todayTip))
-                                copied = true
-                            }
-                        },
-                    )
-                    .testTag("buildTipCard"),
-            ) {
-                BasicText(
-                    stringResource(R.string.tip_today_label),
-                    style = DarkIOType.Label.copy(color = DarkIOColors.InkMuted),
-                )
-                Spacer(Modifier.height(DarkIOSpace.S2))
-                TypewriterText(
-                    text = todayTip,
-                    prefix = "$ ",
-                    prefixColor = DarkIOColors.Accent,
-                    style = DarkIOType.Body.copy(color = DarkIOColors.Ink),
-                    now = now,
-                    modifier = Modifier.testTag("buildTodayTip"),
-                )
-                if (copied) {
-                    Spacer(Modifier.height(DarkIOSpace.S2))
-                    BasicText(
-                        "// ${stringResource(R.string.tip_copied)}_",
-                        style = DarkIOType.Data.copy(color = DarkIOColors.Accent),
-                        modifier = Modifier.testTag("tipCopiedMessage"),
-                    )
-                }
             }
         }
 

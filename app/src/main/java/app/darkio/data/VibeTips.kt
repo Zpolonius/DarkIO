@@ -2,14 +2,26 @@ package app.darkio.data
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import java.time.LocalDate
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 
 private val VIBE_TIP_DATE = stringPreferencesKey("vibe_tip_date")
 private val VIBE_TIP_INDEX = stringPreferencesKey("vibe_tip_index")
 private val VIBE_TIP_USED = stringPreferencesKey("vibe_tip_used")
 private val VIBE_TIP_HISTORY = stringPreferencesKey("vibe_tip_history")
+private val TIP_SHOW_NOTIFICATION = booleanPreferencesKey("tip_show_notification")
+
+/** Brugerens valgte visning i TipCard (kun tilstandspræference; notifikationsindhold gemmes aldrig). */
+fun DataStore<Preferences>.tipShowNotification(): Flow<Boolean> =
+    data.map { it[TIP_SHOW_NOTIFICATION] == true }
+
+suspend fun DataStore<Preferences>.setTipShowNotification(enabled: Boolean) {
+    edit { it[TIP_SHOW_NOTIFICATION] = enabled }
+}
 
 data class VibeTipsData(
     val todayTip: String,
