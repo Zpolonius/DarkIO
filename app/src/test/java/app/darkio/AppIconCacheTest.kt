@@ -10,9 +10,9 @@ import app.darkio.data.AppIconCache
 import app.darkio.data.AppIconKey
 import app.darkio.data.AppRepository
 import app.darkio.data.appId
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
@@ -142,11 +142,11 @@ class AppIconCacheTest {
         assertEquals(1, cache.size)
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
-    fun allCallbackMethodsEvictPackageIcons() {
+    fun allCallbackMethodsEvictPackageIcons() = runTest(UnconfinedTestDispatcher()) {
         val cache = AppIconCache(maxSize = 10)
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-        val repo = AppRepository(dummyContext(), scope, dummyDao(), cache)
+        val repo = AppRepository(dummyContext(), backgroundScope, dummyDao(), cache, UnconfinedTestDispatcher(testScheduler))
         val user = dummyUser()
 
         val p1 = appId("com.p1", "Main", 0)
@@ -186,11 +186,12 @@ class AppIconCacheTest {
         assertNull(cache.get(p5, 48))
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
-    fun preloadingFillsCacheSynchronouslyBeforeDraw() {
+    fun preloadingFillsCacheSynchronouslyBeforeDraw() = runTest {
         val cache = AppIconCache(maxSize = 10)
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-        val repo = AppRepository(dummyContext(), scope, dummyDao(), cache)
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val repo = AppRepository(dummyContext(), backgroundScope, dummyDao(), cache, dispatcher)
 
         val apps = listOf(
             AppEntry("app1", "App 1"),

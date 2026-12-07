@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
 import app.darkio.ui.theme.DarkIOSize
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -62,6 +63,7 @@ class AppRepository(
     private val scope: CoroutineScope,
     private val choices: AppChoiceDao,
     val iconCache: AppIconCache = AppIconCache,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     private val launcherApps = try { context.getSystemService(LauncherApps::class.java) } catch (_: Exception) { null }
     private val userManager = try { context.getSystemService(UserManager::class.java) } catch (_: Exception) { null }
@@ -106,12 +108,12 @@ class AppRepository(
 
     fun launch(app: AppEntry) {
         val info = app.info ?: return
-        scope.launch(Dispatchers.IO) { launcherApps?.startMainActivity(info.componentName, info.user, null, null) }
+        scope.launch(ioDispatcher) { launcherApps?.startMainActivity(info.componentName, info.user, null, null) }
     }
 
     fun setHidden(app: AppEntry, hidden: Boolean) {
         val info = app.info ?: return
-        scope.launch(Dispatchers.IO) {
+        scope.launch(ioDispatcher) {
             val serial = userManager?.getSerialNumberForUser(info.user) ?: 0L
             choices.setHidden(info.componentName.packageName, info.componentName.className, serial, hidden)
         }
@@ -119,7 +121,7 @@ class AppRepository(
 
     /** Skriver dockpladser (null fjerner favoritten) for flere apps i én transaktion. */
     fun setFavoriteSlots(changes: List<Pair<AppEntry, Int?>>) {
-        scope.launch(Dispatchers.IO) {
+        scope.launch(ioDispatcher) {
             choices.setFavoriteSlots(changes.mapNotNull { (app, slot) ->
                 val info = app.info ?: return@mapNotNull null
                 val name = info.componentName
@@ -131,7 +133,7 @@ class AppRepository(
 
     /** Skriver genvejspladser på [page] (null fjerner genvejen) i én transaktion. */
     fun setShortcutSlots(page: Int, changes: List<Pair<AppEntry, Int?>>) {
-        scope.launch(Dispatchers.IO) {
+        scope.launch(ioDispatcher) {
             val rows = changes.mapNotNull { (app, slot) ->
                 val info = app.info ?: return@mapNotNull null
                 val name = info.componentName
@@ -145,7 +147,7 @@ class AppRepository(
     /** Tilføjer appen sidst på medier-siden, eller fjerner den ([add] = false). */
     fun setMediaApp(app: AppEntry, add: Boolean) {
         val info = app.info ?: return
-        scope.launch(Dispatchers.IO) {
+        scope.launch(ioDispatcher) {
             val name = info.componentName
             val serial = userManager?.getSerialNumberForUser(info.user) ?: 0L
             if (add) choices.addMediaApp(name.packageName, name.className, serial) else choices.removeMediaApp(name.packageName, name.className, serial)
@@ -154,7 +156,7 @@ class AppRepository(
 
     fun setCategory(app: AppEntry, category: AppCategory) {
         val info = app.info ?: return
-        scope.launch(Dispatchers.IO) {
+        scope.launch(ioDispatcher) {
             val serial = userManager?.getSerialNumberForUser(info.user) ?: 0L
             choices.setCategory(info.componentName.packageName, info.componentName.className, serial, category.slug)
         }
@@ -162,7 +164,7 @@ class AppRepository(
 
     fun openAppInfo(app: AppEntry) {
         val info = app.info ?: return
-        scope.launch(Dispatchers.IO) { launcherApps?.startAppDetailsActivity(info.componentName, info.user, null, null) }
+        scope.launch(ioDispatcher) { launcherApps?.startAppDetailsActivity(info.componentName, info.user, null, null) }
     }
 
     fun uninstall(app: AppEntry) {
@@ -176,10 +178,15 @@ class AppRepository(
     internal fun refresh() {
         job?.cancel()
         job = scope.launch {
-            val list = withContext(Dispatchers.IO) {
-                val user = Process.myUserHandle()
+            val list = withContext(ioDispatcher) {
+                val launcher = launcherApps ?: return@withContext emptyList()
+                val user = try {
+                    Process.myUserHandle()
+                } catch (_: Exception) {
+                    return@withContext emptyList()
+                }
                 val serial = userManager?.getSerialNumberForUser(user) ?: 0L
-                val apps = launcherApps?.getActivityList(null, user)
+                val apps = launcher.getActivityList(null, user)
                     ?.map { AppEntry(appId(it.applicationInfo.packageName, it.componentName.className, serial), it.label.toString(), it) }
                     ?.sortedWith(appOrder)
                     ?: emptyList()
