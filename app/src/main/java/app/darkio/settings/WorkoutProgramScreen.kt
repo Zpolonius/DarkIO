@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
@@ -80,6 +81,8 @@ fun WorkoutProgramScreen(
         modifier
             .fillMaxSize()
             .background(DarkIOColors.Bg)
+            // Vinduet panorerer ikke (adjustNothing), så listen gør selv plads til tastaturet og kan scrolle feltet frem.
+            .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(start = DarkIOSpace.S4, end = DarkIOSpace.S4, top = DarkIOSpace.TopInset, bottom = DarkIOSpace.S5)
             .testTag("workoutProgram"),
