@@ -80,10 +80,16 @@ fun AppDrawer(
     val results = remember(query, apps) { searchApps(apps, query) }
     val swipePx = with(LocalDensity.current) { DarkIOSize.TouchMin.toPx() }
     val latestDismiss by rememberUpdatedState(onDismiss)
-    val pullToClose = remember(swipePx) {
+    val pullToClose = remember(swipePx, query.isBlank()) {
         object : NestedScrollConnection {
             var pulled = 0f
             var listScrolled = false
+
+            // Træk op i samme bevægelse fortryder træk ned, også når overscroll eller listen æder det senere.
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput && available.y < 0f) pulled = (pulled + available.y).coerceAtLeast(0f)
+                return Offset.Zero
+            }
 
             // Kun træk ned, som listen ikke bruger, tæller; har listen scrollet i bevægelsen, lukker den ikke.
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {

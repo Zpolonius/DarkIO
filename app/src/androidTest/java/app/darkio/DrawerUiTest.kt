@@ -63,7 +63,7 @@ class DrawerUiTest {
 
         rule.onNodeWithTag("drawerGrid").performScrollToIndex(199)
         rule.onNodeWithText("App 200").assertIsDisplayed()
-        // Scroll i gitteret lukker ikke skuffen; kun grebet gør.
+        // Scroll i gitteret lukker ikke skuffen; kun grebet og træk ned fra toppen gør.
         rule.onNodeWithTag("drawerGrip").assertIsDisplayed()
         assertClickablesBelowMiddle()
     }
@@ -151,6 +151,39 @@ class DrawerUiTest {
         val belowThreshold = with(rule.density) { DarkIOSize.TouchMin.toPx() } / 2f
         dragDown("drawerGrid", belowThreshold)
         rule.onNodeWithTag("drawerGrid").assertIsDisplayed()
+    }
+
+    /** Ét træk ned forbi tærsklen og tilbage til startpunktet: nettobevægelsen er nul, så skuffen må ikke lukke. */
+    private fun dragDownAndBack(tag: String) = rule.onNodeWithTag(tag).performTouchInput {
+        down(Offset(width / 2f, height / 4f))
+        repeat(10) { moveBy(Offset(0f, 40f)) }
+        repeat(10) { moveBy(Offset(0f, -40f)) }
+        up()
+    }
+
+    @Test
+    fun dragDownAndBackInOneGestureInGridAtTopKeepsDrawerOpen() {
+        openDrawer()
+        dragDownAndBack("drawerGrid")
+        rule.onNodeWithTag("drawerGrip").assertIsDisplayed()
+    }
+
+    @Test
+    fun dragDownAndBackInOneGestureInShortListKeepsDrawerOpen() {
+        show(apps = apps.take(3))
+        rule.onRoot().performTouchInput { swipeUp() }
+        dragDownAndBack("drawerGrid")
+        rule.onNodeWithTag("drawerGrip").assertIsDisplayed()
+    }
+
+    @Test
+    fun dragDownInScrollableSearchResultsScrollsAndKeepsDrawerOpen() {
+        openDrawer()
+        rule.onAllNodesWithTag("searchField").onLast().performTextInput("App")
+        dragDown("searchResults", 200f)
+        // Mange hits fylder skuffen helt; grebet kan ligge uden for skærmen, men skuffen er stadig åben.
+        rule.onNodeWithTag("searchResults").assertExists()
+        rule.onNodeWithTag("drawerGrip").assertExists()
     }
 
     @Test
