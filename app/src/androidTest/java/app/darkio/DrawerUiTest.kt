@@ -6,12 +6,15 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeUp
@@ -60,7 +63,7 @@ class DrawerUiTest {
 
         rule.onNodeWithTag("drawerGrid").performScrollToIndex(199)
         rule.onNodeWithText("App 200").assertIsDisplayed()
-        // Scroll i gitteret lukker ikke skuffen; kun grebet gør.
+        // Scroll i gitteret lukker ikke skuffen; kun grebet og træk ned fra toppen gør.
         rule.onNodeWithTag("drawerGrip").assertIsDisplayed()
         assertClickablesBelowMiddle()
     }
@@ -99,6 +102,88 @@ class DrawerUiTest {
             swipe(start = Offset(x, height / 2f), end = Offset(x, height / 2f + 200f))
         }
         rule.onNodeWithTag("drawerGrid").assertDoesNotExist()
+    }
+
+    private fun openDrawer() {
+        show()
+        rule.onRoot().performTouchInput { swipeUp() }
+        rule.onNodeWithTag("drawerGrid").assertIsDisplayed()
+    }
+
+    private fun dragDown(tag: String, px: Float) = rule.onNodeWithTag(tag).performTouchInput {
+        val x = width / 2f
+        swipe(start = Offset(x, height / 4f), end = Offset(x, height / 4f + px))
+    }
+
+    @Test
+    fun dragDownInGridAtTopClosesDrawer() {
+        openDrawer()
+        dragDown("drawerGrid", 400f)
+        rule.onNodeWithTag("drawerGrid").assertDoesNotExist()
+    }
+
+    @Test
+    fun longDragThroughScrolledGridToTopKeepsDrawerOpen() {
+        openDrawer()
+        rule.onNodeWithTag("drawerGrid").performScrollToIndex(8)
+        // Ét langt træk scroller listen til toppen og fortsætter; det må ikke lukke skuffen.
+        rule.onNodeWithTag("drawerGrid").performTouchInput {
+            val x = width / 2f
+            swipe(start = Offset(x, 10f), end = Offset(x, height - 10f), durationMillis = 1500)
+        }
+        rule.onNodeWithTag("drawerGrip").assertIsDisplayed()
+    }
+
+    @Test
+    fun dragDownInSearchResultsClosesDrawer() {
+        openDrawer()
+        // Hjemskærmen har også et søgefelt; skuffens ligger sidst i træet. Ét hit, så listen ikke kan scrolle.
+        rule.onAllNodesWithTag("searchField").onLast().performTextInput("App 001")
+        rule.onNodeWithTag("searchResults").assertIsDisplayed()
+        dragDown("searchResults", 400f)
+        rule.onNodeWithTag("searchResults").assertDoesNotExist()
+        rule.onNodeWithTag("drawerGrip").assertDoesNotExist()
+    }
+
+    @Test
+    fun shortDragDownInGridAtTopKeepsDrawerOpen() {
+        openDrawer()
+        val belowThreshold = with(rule.density) { DarkIOSize.TouchMin.toPx() } / 2f
+        dragDown("drawerGrid", belowThreshold)
+        rule.onNodeWithTag("drawerGrid").assertIsDisplayed()
+    }
+
+    /** Ét træk ned forbi tærsklen og tilbage til startpunktet: nettobevægelsen er nul, så skuffen må ikke lukke. */
+    private fun dragDownAndBack(tag: String) = rule.onNodeWithTag(tag).performTouchInput {
+        down(Offset(width / 2f, height / 4f))
+        repeat(10) { moveBy(Offset(0f, 40f)) }
+        repeat(10) { moveBy(Offset(0f, -40f)) }
+        up()
+    }
+
+    @Test
+    fun dragDownAndBackInOneGestureInGridAtTopKeepsDrawerOpen() {
+        openDrawer()
+        dragDownAndBack("drawerGrid")
+        rule.onNodeWithTag("drawerGrip").assertIsDisplayed()
+    }
+
+    @Test
+    fun dragDownAndBackInOneGestureInShortListKeepsDrawerOpen() {
+        show(apps = apps.take(3))
+        rule.onRoot().performTouchInput { swipeUp() }
+        dragDownAndBack("drawerGrid")
+        rule.onNodeWithTag("drawerGrip").assertIsDisplayed()
+    }
+
+    @Test
+    fun dragDownInScrollableSearchResultsScrollsAndKeepsDrawerOpen() {
+        openDrawer()
+        rule.onAllNodesWithTag("searchField").onLast().performTextInput("App")
+        dragDown("searchResults", 200f)
+        // Mange hits fylder skuffen helt; grebet kan ligge uden for skærmen, men skuffen er stadig åben.
+        rule.onNodeWithTag("searchResults").assertExists()
+        rule.onNodeWithTag("drawerGrip").assertExists()
     }
 
     @Test
