@@ -120,7 +120,7 @@ fun SearchResultsPane(results: List<AppEntry>, onLaunch: (AppEntry) -> Unit, onM
             BasicText(styled, style = DarkIOType.Data.copy(color = DarkIOColors.InkMuted))
         }
     } else {
-        LazyColumn(modifier.fillMaxWidth(), reverseLayout = true) {
+        LazyColumn(modifier.fillMaxWidth().testTag("searchResults"), reverseLayout = true) {
             items(results, key = { it.id }) { app ->
                 Row(
                     modifier = Modifier.fillMaxWidth().heightIn(min = DarkIOSize.TouchMin).combinedClickable(role = Role.Button, onLongClickLabel = stringResource(R.string.drawer_app_menu), onLongClick = { onMenu(app) }) { onLaunch(app) }

@@ -27,13 +27,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -42,6 +47,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Velocity
 import androidx.core.graphics.drawable.toBitmap
 import app.darkio.R
 import app.darkio.data.AppCategory
@@ -73,13 +79,34 @@ fun AppDrawer(
     }
     val results = remember(query, apps) { searchApps(apps, query) }
     val swipePx = with(LocalDensity.current) { DarkIOSize.TouchMin.toPx() }
+    val latestDismiss by rememberUpdatedState(onDismiss)
+    val pullToClose = remember(swipePx) {
+        object : NestedScrollConnection {
+            var pulled = 0f
+            var listScrolled = false
+
+            // Kun træk ned, som listen ikke bruger, tæller; har listen scrollet i bevægelsen, lukker den ikke.
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (source != NestedScrollSource.UserInput) return Offset.Zero
+                if (consumed.y != 0f) listScrolled = true else if (available.y > 0f) pulled += available.y
+                return Offset.Zero
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                if (!listScrolled && pulled > swipePx) latestDismiss()
+                pulled = 0f
+                listScrolled = false
+                return Velocity.Zero
+            }
+        }
+    }
     Column(
         modifier
             .fillMaxWidth()
             .background(DarkIOColors.Bg)
             .windowInsetsPadding(WindowInsets.systemGestures.only(WindowInsetsSides.Bottom)),
     ) {
-        // Håndtaget er det eneste swipe-område til at lukke; gitteret scroller og tager ikke swipe ned.
+        // Skuffen lukkes ved swipe ned på håndtaget eller ved træk ned i en liste, der allerede står øverst.
         Box(
             Modifier
                 .fillMaxWidth()
@@ -104,7 +131,7 @@ fun AppDrawer(
             }
             LazyVerticalGrid(
                 columns = GridCells.Fixed(4),
-                modifier = Modifier.fillMaxWidth().weight(1f, fill = false).testTag("drawerGrid"),
+                modifier = Modifier.fillMaxWidth().weight(1f, fill = false).nestedScroll(pullToClose).testTag("drawerGrid"),
                 contentPadding = PaddingValues(horizontal = DarkIOSpace.S4, vertical = DarkIOSpace.S4),
                 verticalArrangement = Arrangement.spacedBy(DarkIOSpace.S3),
             ) {
@@ -113,7 +140,7 @@ fun AppDrawer(
                 }
             }
         } else {
-            SearchResultsPane(results, onLaunch, onMenu, Modifier.weight(1f, fill = false))
+            SearchResultsPane(results, onLaunch, onMenu, Modifier.weight(1f, fill = false).nestedScroll(pullToClose))
         }
         SearchField(
             query = query,
