@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemGestures
@@ -566,7 +567,7 @@ fun HomeScreen(
                 onLaunch = onLaunch,
                 onMenu = { menuAppId = it.id },
                 onDismiss = { drawerOpen = false },
-                modifier = Modifier.imePadding().heightIn(max = maxHeight * DarkIOSize.DrawerMaxFraction),
+                modifier = Modifier.statusBarsPadding().imePadding().heightIn(max = maxHeight * DarkIOSize.DrawerMaxFraction),
             )
         }
         if (mediaPickerOpen) {
@@ -576,7 +577,7 @@ fun HomeScreen(
                 onLaunch = { onToggleMedia(it, true); mediaPickerOpen = false },
                 onMenu = {},
                 onDismiss = { mediaPickerOpen = false },
-                modifier = Modifier.align(Alignment.BottomCenter).imePadding().heightIn(max = maxHeight * DarkIOSize.DrawerMaxFraction).testTag("mediaPicker"),
+                modifier = Modifier.align(Alignment.BottomCenter).statusBarsPadding().imePadding().heightIn(max = maxHeight * DarkIOSize.DrawerMaxFraction).testTag("mediaPicker"),
             )
         }
         if (menuApp != null) {
