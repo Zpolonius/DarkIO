@@ -46,9 +46,11 @@ import app.darkio.settings.SettingsScreen
 import app.darkio.ui.theme.DarkIOColors
 import app.darkio.ui.theme.DarkIOSize
 import org.junit.After
+import app.darkio.dashboard.dashboardCardCache
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
@@ -56,6 +58,9 @@ import org.junit.Test
 class SettingsUiTest {
     @get:Rule
     val rule = createComposeRule()
+
+    // dashboardCardCache er delt i processen: et kort fra en tidligere test må ikke tegnes først (forældet mål/kilde).
+    @Before fun clearCardCache() = dashboardCardCache.clear()
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val title = context.getString(R.string.settings_title)
@@ -207,12 +212,12 @@ class SettingsUiTest {
                 SettingsScreen(Settings(stepGoal = goal), { change -> goal = change(Settings(stepGoal = goal)).stepGoal }, {}, {}, Modifier.fillMaxWidth().weight(1f), requestAccess = {})
             }
         }
-        rule.onNodeWithTag("stepsCount").assertTextContains("10.000", substring = true)
+        rule.onNodeWithTag("stepsCount", useUnmergedTree = true).assertTextContains("10.000", substring = true)
         rule.onNodeWithTag("stepGoalUp").performClick()
         rule.onNodeWithTag("settingsStepGoal").assertTextContains("10.500", substring = true)
-        rule.onNodeWithTag("stepsCount").assertTextContains("10.500", substring = true)
+        rule.onNodeWithTag("stepsCount", useUnmergedTree = true).assertTextContains("10.500", substring = true)
         repeat(2) { rule.onNodeWithTag("stepGoalDown").performClick() }
-        rule.onNodeWithTag("stepsCount").assertTextContains("9.500", substring = true)
+        rule.onNodeWithTag("stepsCount", useUnmergedTree = true).assertTextContains("9.500", substring = true)
         rule.onNodeWithTag("stepGoalUp").assertHeightIsAtLeast(DarkIOSize.TouchTarget).assertWidthIsAtLeast(DarkIOSize.TouchTarget)
         repeat(18) { rule.onNodeWithTag("stepGoalDown").performClick() }
         rule.onNodeWithTag("settingsStepGoal").assertTextContains("1.000", substring = true)

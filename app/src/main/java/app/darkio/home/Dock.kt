@@ -102,6 +102,8 @@ private fun DockItem(app: AppEntry, index: Int, tag: String, dragAfterLongPress:
                     if (index < DOCK_SIZE - 1) CustomAccessibilityAction(right) { latestMove(index, index + 1); true } else null,
                 )
             }
+            .combinedClickable(role = Role.Button, onLongClickLabel = menuLabel, onLongClick = if (dragAfterLongPress) null else { { onMenu(app) } }, onClick = { if (!longPressed) onLaunch(app) })
+            // Efter combinedClickable, så trækdetektoren ser løftet først: et langt tryk helt uden bevægelse er ellers "annulleret" og åbner ingen menu.
             .pointerInput(app.id, index, dragAfterLongPress) {
                 val end = {
                     latestMove(index, (index + (dragX / size.width).roundToInt()).coerceIn(0, DOCK_SIZE - 1))
@@ -126,8 +128,7 @@ private fun DockItem(app: AppEntry, index: Int, tag: String, dragAfterLongPress:
                         onHorizontalDrag = { change, amount -> change.consume(); dragX += amount },
                     )
                 }
-            }
-            .combinedClickable(role = Role.Button, onLongClickLabel = menuLabel, onLongClick = if (dragAfterLongPress) null else { { onMenu(app) } }, onClick = { if (!longPressed) onLaunch(app) }),
+            },
         contentAlignment = Alignment.Center,
     ) {
         Box(Modifier.graphicsLayer { translationX = dragX }) { AppIcon(app) }
