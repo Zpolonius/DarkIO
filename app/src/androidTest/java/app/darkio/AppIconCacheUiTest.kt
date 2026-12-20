@@ -56,9 +56,10 @@ class AppIconCacheUiTest {
                 )
             }
 
-            // Første frame efter åbning af skuffen har ikoner for de synlige apps
+            // Første frame efter åbning af skuffen har ikoner for de synlige apps. Felterne er klikbare og slår deres børn sammen,
+            // så ikonet findes kun i det usammenslåede træ.
             apps.take(4).forEach { app ->
-                rule.onNodeWithTag("appIconBitmap:${app.id}").assertIsDisplayed()
+                rule.onNodeWithTag("appIconBitmap:${app.id}", useUnmergedTree = true).assertIsDisplayed()
             }
         } finally {
             AppIconCache.clear()

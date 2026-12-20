@@ -277,6 +277,7 @@ fun CalendarCard(
     workCalendarIds: Set<Long> = emptySet(),
     testEvents: List<CalendarEvent>? = null,
     onOpenCalendar: (() -> Unit)? = null,
+    onGrantAccess: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val actualHasPermission = hasPermission ?: {
@@ -320,7 +321,7 @@ fun CalendarCard(
         cacheKey = "calendar_$isWorkHours",
         today = { Instant.ofEpochMilli(nowMillis()).atZone(ZoneId.systemDefault()).toLocalDate() },
         reloadTrigger = permissionAttempt,
-        onGrantAccess = { launcher.launch(Manifest.permission.READ_CALENDAR) },
+        onGrantAccess = onGrantAccess ?: { launcher.launch(Manifest.permission.READ_CALENDAR) },
         needsAccessTitle = stringResource(R.string.calendar_grant_access_title),
         needsAccessExplanation = stringResource(R.string.calendar_grant_access_explanation),
         contentModifier = { event ->

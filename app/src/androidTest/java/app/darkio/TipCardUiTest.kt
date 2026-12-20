@@ -8,6 +8,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -52,6 +53,11 @@ class TipCardUiTest {
         runBlocking { context.darkIoPrefs.setTipShowNotification(false) }
     }
 
+    /** Kortet henter dagens tip asynkront (DataStore på IO), som Compose ikke venter på. */
+    private fun awaitTip() = rule.waitUntil(10_000) {
+        rule.onAllNodesWithTag("tipTodayText", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+    }
+
     @Test
     fun showsDailyTipAndCopiesOnLongClick() {
         rule.setContent {
@@ -62,12 +68,17 @@ class TipCardUiTest {
             )
         }
 
-        rule.waitForIdle()
+        awaitTip()
         rule.onNodeWithText(context.getString(R.string.tip_today_label)).assertIsDisplayed()
-        rule.onNodeWithTag("tipTodayText").assertIsDisplayed()
+        rule.onNodeWithTag("tipTodayText", useUnmergedTree = true).assertIsDisplayed()
 
-        rule.onNodeWithTag("tipTodayText").performTouchInput { longClick() }
+        // Mens skrivemaskinen skriver (max 1,5 s, F19), tager dens tryk-lytter berøringen; kopiér først bagefter.
+        rule.mainClock.autoAdvance = false
+        rule.mainClock.advanceTimeBy(2_000)
+        rule.mainClock.autoAdvance = true
+        rule.onNodeWithTag("tipTodayText", useUnmergedTree = true).performTouchInput { longClick() }
         rule.waitForIdle()
+        rule.onNodeWithText("// ${context.getString(R.string.tip_copied)}_").assertIsDisplayed()
 
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -76,7 +87,6 @@ class TipCardUiTest {
             assertTrue(clip!!.itemCount > 0)
             assertTrue(clip.getItemAt(0).text.toString().isNotBlank())
         }
-        rule.onNodeWithText("// ${context.getString(R.string.tip_copied)}_").assertIsDisplayed()
     }
 
     @Test
@@ -94,7 +104,7 @@ class TipCardUiTest {
             )
         }
 
-        rule.waitForIdle()
+        awaitTip()
         rule.onNodeWithText(context.getString(R.string.tip_today_label)).assertIsDisplayed()
         rule.onNodeWithTag("tipModeToggle")
             .assertIsDisplayed()
@@ -112,7 +122,7 @@ class TipCardUiTest {
         rule.waitForIdle()
 
         rule.onNodeWithText(context.getString(R.string.tip_today_label)).assertIsDisplayed()
-        rule.onNodeWithTag("tipTodayText").assertIsDisplayed()
+        rule.onNodeWithTag("tipTodayText", useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test
@@ -156,9 +166,9 @@ class TipCardUiTest {
             )
         }
 
-        rule.waitForIdle()
+        awaitTip()
         rule.onNodeWithText(context.getString(R.string.tip_today_label)).assertIsDisplayed()
-        rule.onNodeWithTag("tipTodayText").assertIsDisplayed()
+        rule.onNodeWithTag("tipTodayText", useUnmergedTree = true).assertIsDisplayed()
         rule.onNodeWithText("Hemmelig").assertDoesNotExist()
         rule.onNodeWithText("Privat indhold").assertDoesNotExist()
 
