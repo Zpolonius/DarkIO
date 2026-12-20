@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -110,6 +112,7 @@ import app.darkio.ui.theme.DarkIOSpace
 import app.darkio.ui.theme.DarkIOType
 
 /** Hjemskærm med knap og swipe op til app-skuffen. [onHintSeen] kaldes første gang skuffen åbnes. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun HomeScreen(
     apps: AppLists,
@@ -273,6 +276,9 @@ fun HomeScreen(
         1f to DarkIOColors.ScrimBottom,
     )
     BoxWithConstraints(Modifier.fillMaxSize().background(scrim)) {
+        val screenHeight = maxHeight
+        val imeVisible = WindowInsets.isImeVisible
+        val statusBarTop = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toDp() }
         // Swipe-området slutter over systemGestures-zonen, så swipe op ikke kolliderer med Hjem-gesten.
         BoxWithConstraints(
             Modifier
@@ -317,6 +323,7 @@ fun HomeScreen(
                                 Column(
                                     Modifier
                                         .align(Alignment.TopCenter)
+                                        .testTag("homeCards")
                                         .fillMaxWidth()
                                         .padding(horizontal = DarkIOSpace.S5)
                                         .padding(top = DarkIOSpace.TopInset),
@@ -381,6 +388,7 @@ fun HomeScreen(
                                 onAdd = { mediaPickerOpen = true },
                                 nowOverride = mediaOverride,
                                 onGrantAccess = onGrantMediaAccess,
+                                lowerHalfTop = screenHeight / 2,
                             )
                         }
                         // Fast plads over sideprikkerne; på glas, så den kan læses på lyse billeder (N8).
@@ -511,7 +519,7 @@ fun HomeScreen(
                     .align(Alignment.BottomCenter)
                     .onSizeChanged { bottomHeight = with(density) { it.height.toDp() } }
                     .fillMaxWidth()
-                    .heightIn(max = maxHeight / 2)
+                    .heightIn(max = if (imeVisible) maxHeight - statusBarTop else maxHeight - screenHeight / 2) // søgningen slutter over gesture-zonen og når højst midten (F15); med tastaturet oppe må resultaterne vokse højere, dog under statuslinjen
                     .imePadding()
                     .padding(horizontal = DarkIOSpace.S5)
                     .padding(top = DarkIOSpace.S1, bottom = DarkIOSpace.S5),
