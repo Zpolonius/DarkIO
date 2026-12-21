@@ -96,7 +96,7 @@ class PageShortcutsUiTest {
         addFromDrawer("Charlie")
         rule.onNodeWithTag("shortcuts_${id("Charlie")}").assertIsDisplayed()
         assertEquals(mapOf(1 to mapOf(id("Charlie") to 0)), shortcuts)
-        rule.onNodeWithTag("shortcuts_${id("Charlie")}").performTouchInput { longClick() }
+        rule.longPress(rule.onNodeWithTag("shortcuts_${id("Charlie")}"))
         rule.onNodeWithText(context.getString(R.string.menu_unshortcut)).performClick()
         rule.onNodeWithTag("shortcuts_${id("Charlie")}").assertDoesNotExist()
         assertEquals(emptyMap<String, Int>(), shortcuts[1])
@@ -179,7 +179,7 @@ class PageShortcutsUiTest {
     @Test
     fun longPressOnShortcutOpensMenuWithoutLaunching() {
         show(mapOf(0 to mapOf(id("Alfa") to 0, id("Bravo") to 3)))
-        rule.onNodeWithTag("shortcuts_${id("Bravo")}").performTouchInput { longClick() }
+        rule.longPress(rule.onNodeWithTag("shortcuts_${id("Bravo")}"))
         rule.onNodeWithTag("appMenu").assertIsDisplayed()
         assertEquals(0, launched)
     }

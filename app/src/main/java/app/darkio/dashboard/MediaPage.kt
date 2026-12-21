@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -21,6 +20,11 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -69,6 +73,7 @@ fun MediaPage(
     modifier: Modifier = Modifier,
     nowOverride: MediaNow? = null,
     onGrantAccess: (() -> Unit)? = null,
+    lowerHalfTop: Dp = 0.dp,
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -86,8 +91,30 @@ fun MediaPage(
         scope.launch(Dispatchers.IO) { controller?.transportControls?.block() }
         Unit
     }
+    // Øverst: sidens navn og "Spiller nu". Nederst: medie-apps og knapper, aldrig højere end [lowerHalfTop] (F15), uanset skærmhøjde.
+    val lowerTopPx = with(LocalDensity.current) { lowerHalfTop.roundToPx() }
+    Layout(
+        content = { MediaPageTop(now); MediaPageLabel(apps.isEmpty()); MediaPageBottom(apps, now, onLaunch, onMenu, onAdd, onGrantAccess, control) },
+        modifier = modifier.fillMaxSize(),
+    ) { measurables, constraints ->
+        val loose = Constraints(maxWidth = constraints.maxWidth)
+        val top = measurables[0].measure(loose)
+        val label = measurables[1].measure(loose)
+        val bottom = measurables[2].measure(loose)
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            // Kun det trykbare (række og knapper) skal under midten; teksten over rækken må stå lidt højere.
+            val bottomY = maxOf(constraints.maxHeight - bottom.height, lowerTopPx)
+            top.place(0, 0)
+            label.place(0, bottomY - label.height)
+            bottom.place(0, bottomY)
+        }
+    }
+}
+
+@Composable
+private fun MediaPageTop(now: MediaNow?) {
     Column(
-        modifier.fillMaxSize().padding(horizontal = DarkIOSpace.S4).padding(top = DarkIOSpace.TopInset, bottom = DarkIOSpace.S1),
+        Modifier.fillMaxWidth().padding(horizontal = DarkIOSpace.S4).padding(top = DarkIOSpace.TopInset),
         verticalArrangement = Arrangement.spacedBy(DarkIOSpace.S1),
     ) {
         BasicText(
@@ -115,11 +142,35 @@ fun MediaPage(
                 null -> {}
             }
         }
-        Spacer(Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun MediaPageLabel(empty: Boolean) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = DarkIOSpace.S4).padding(bottom = DarkIOSpace.S1), verticalArrangement = Arrangement.spacedBy(DarkIOSpace.S1)) {
         BasicText(stringResource(R.string.media_apps_label), style = DarkIOType.Label.copy(color = DarkIOColors.InkSoft))
-        if (apps.isEmpty()) {
+        if (empty) {
             BasicText(stringResource(R.string.media_apps_empty), style = DarkIOType.Body.copy(color = DarkIOColors.InkSoft), modifier = Modifier.testTag("mediaEmptyHint"))
         }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun MediaPageBottom(
+    apps: List<AppEntry>,
+    now: MediaNow?,
+    onLaunch: (AppEntry) -> Unit,
+    onMenu: (AppEntry) -> Unit,
+    onAdd: () -> Unit,
+    onGrantAccess: (() -> Unit)?,
+    control: (MediaController.TransportControls.() -> Unit) -> Unit,
+) {
+    val context = LocalContext.current
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = DarkIOSpace.S4),
+        verticalArrangement = Arrangement.spacedBy(DarkIOSpace.S1),
+    ) {
         LazyRow(
             Modifier.fillMaxWidth().testTag("mediaApps"),
             horizontalArrangement = Arrangement.spacedBy(DarkIOSpace.S3),
@@ -146,7 +197,6 @@ fun MediaPage(
                 ) { BasicText("+", style = DarkIOType.Item.copy(color = DarkIOColors.InkSoft)) }
             }
         }
-        Spacer(Modifier.height(DarkIOSpace.S1))
         when (val state = now?.state) {
             NowPlaying.NoAccess -> PillButton(stringResource(R.string.media_grant_access), "mediaGrant", Modifier.fillMaxWidth()) {
                 if (onGrantAccess != null) onGrantAccess() else openMediaAccessSettings(context)

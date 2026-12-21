@@ -17,6 +17,7 @@ import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
@@ -97,21 +98,26 @@ class CalendarUiTest {
     }
 
     @Test
-    fun permissionDenialDoesNotCrashAndKeepsNeedsAccessState() {
+    fun tappingGrantAccessRequestsPermissionOnceAndKeepsNeedsAccessState() {
         var permissionGranted = false
+        var grantTaps = 0
         rule.setContent {
             CalendarCard(
                 loadEvent = { null },
                 hasPermission = { permissionGranted },
                 nowMillis = { nowMillis },
+                // Uden denne ville tryk åbne systemets rigtige tilladelsesdialog, som tager fokus fra testen (afhænger af emulatorens tilladelsestilstand).
+                onGrantAccess = { grantTaps++ },
             )
         }
 
         val grant = context.getString(R.string.card_grant_access)
         val title = context.getString(R.string.calendar_grant_access_title)
 
-        // Tryk på "giv adgang" – afvisning simuleret ved at tilladelse forbliver false
+        // Tryk på "giv adgang" beder om tilladelsen én gang; selve dialogen/afvisningen testes ikke her (kræver systemets dialog), tilladelsen forbliver false
+        rule.waitUntil(5_000) { rule.onAllNodesWithText(grant).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText(grant).performClick()
+        assertEquals(1, grantTaps)
 
         // Intet crasher, og "Giv adgang til kalender" vises stadig
         rule.onNodeWithText(title).assertExists()

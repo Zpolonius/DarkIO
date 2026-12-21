@@ -88,7 +88,7 @@ class HomeAndManifestTest {
     }
 
     @Test
-    fun onlyMainActivityIsExported() {
+    fun exportedComponentsAreExpectedAndProtected() {
         val flags = PackageManager.GET_ACTIVITIES or PackageManager.GET_SERVICES or
             PackageManager.GET_RECEIVERS or PackageManager.GET_PROVIDERS
         val info = pm.getPackageInfo("app.darkio", PackageManager.PackageInfoFlags.of(flags.toLong()))
@@ -98,17 +98,24 @@ class HomeAndManifestTest {
             info.providers.orEmpty().map { it.name to it.exported })
             .filter { it.second }.map { it.first }
             .filterNot { it in debugOnly }
+        // HealthRationaleActivity er bevidst offentlig: Health Connect skal kunne åbne den (ACTION_SHOW_PERMISSIONS_RATIONALE).
         assertEquals(
             setOf(
                 "app.darkio.MainActivity",
                 "app.darkio.HealthRationaleActivity",
                 "app.darkio.ViewPermissionUsageActivity",
                 "app.darkio.WorkHoursConfigActivity",
+                "app.darkio.MediaListener",
             ),
             exported.toSet(),
         )
         val configActivity = info.activities.orEmpty().first { it.name == "app.darkio.WorkHoursConfigActivity" }
         assertEquals("android.permission.MANAGE_NOTIFICATIONS", configActivity.permission)
+        val usageAlias = pm.getActivityInfo(android.content.ComponentName("app.darkio", "app.darkio.ViewPermissionUsageActivity"), PackageManager.ComponentInfoFlags.of(0))
+        assertEquals("android.permission.START_VIEW_PERMISSION_USAGE", usageAlias.permission)
+        // F25: MediaListener er eksporteret, fordi systemet binder den; kun systemet har BIND-tilladelsen
+        val mediaListener = info.services.orEmpty().first { it.name == "app.darkio.MediaListener" }
+        assertEquals("android.permission.BIND_NOTIFICATION_LISTENER_SERVICE", mediaListener.permission)
     }
 
     @Test

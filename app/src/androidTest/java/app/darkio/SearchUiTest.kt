@@ -32,15 +32,37 @@ class SearchUiTest {
     private val apps = (1..20).map { AppEntry("id$it", "App %03d".format(it)) }
     private var launched: AppEntry? = null
 
+    private var hostView: android.view.View? = null
+
     private fun show() = rule.setContent {
+        hostView = androidx.compose.ui.platform.LocalView.current
         HomeScreen(apps = AppLists(apps, emptyList()), hintSeen = true, onHintSeen = {}, onLaunch = { launched = it }, onSetHidden = { _, _ -> }, onSetFavorites = {}, onSetCategory = { _, _ -> }, onAppInfo = {}, onUninstall = {})
     }
 
+    private fun imeVisible() = androidx.core.view.ViewCompat.getRootWindowInsets(hostView!!)
+        ?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) == true
+
+    /** Skjuler tastaturet og venter, til det er væk, så F15 kan tjekkes uden tastatur. */
+    private fun hideKeyboard() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            androidx.core.view.ViewCompat.getWindowInsetsController(hostView!!)?.hide(androidx.core.view.WindowInsetsCompat.Type.ime())
+        }
+        rule.waitUntil(10_000) { !imeVisible() }
+        rule.waitForIdle()
+    }
+
+    /**
+     * F15: alt trykbart ligger under midten. Eneste undtagelse (kravspec F15): trykbare flader inde i hjemmets kort ("homeCards").
+     * Kaldes uden tastatur; med tastatur må resultaterne vokse op over midten.
+     */
     private fun assertClickablesBelowMiddle() {
+        assertTrue("tastaturet skal være skjult", !imeVisible())
         val middle = rule.onRoot().fetchSemanticsNode().boundsInRoot.center.y
+        val cards = rule.onAllNodesWithTag("homeCards").fetchSemanticsNodes().map { it.boundsInRoot }
         val clickables = rule.onAllNodes(hasClickAction()).fetchSemanticsNodes().filter { it.boundsInRoot.width > 0f && it.boundsInRoot.height > 0f }
         assertTrue(clickables.isNotEmpty())
-        clickables.forEach { assertTrue("trykbar over midten: ${it.boundsInRoot}", it.boundsInRoot.top >= middle) }
+        clickables.filter { c -> cards.none { it.contains(c.boundsInRoot.topLeft) && it.contains(c.boundsInRoot.bottomRight) } }
+            .forEach { assertTrue("trykbar over midten: ${it.boundsInRoot}", it.boundsInRoot.top >= middle) }
     }
 
     @Test
@@ -57,6 +79,7 @@ class SearchUiTest {
         rule.onNodeWithTag("searchField").performTextInput("App 00")
         rule.onNodeWithText("App 001").assertIsDisplayed()
         rule.onNodeWithText("App 002").assertIsDisplayed()
+        hideKeyboard()
         val fieldTop = rule.onNodeWithTag("searchField").fetchSemanticsNode().boundsInRoot.top
         val top1 = rule.onNodeWithText("App 001").fetchSemanticsNode().boundsInRoot.top
         val top2 = rule.onNodeWithText("App 002").fetchSemanticsNode().boundsInRoot.top

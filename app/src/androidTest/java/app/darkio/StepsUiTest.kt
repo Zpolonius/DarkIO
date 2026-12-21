@@ -13,7 +13,9 @@ import app.darkio.data.AppDatabase
 import app.darkio.data.AppEntry
 import app.darkio.data.splitApps
 import app.darkio.home.HomeScreen
+import app.darkio.dashboard.dashboardCardCache
 import org.junit.Assert.assertFalse
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
@@ -21,6 +23,9 @@ class StepsUiTest {
 
     @get:Rule
     val rule = createComposeRule()
+
+    // dashboardCardCache er delt i processen: et kort fra en tidligere test må ikke tegnes først (forældet mål/kilde).
+    @Before fun clearCardCache() = dashboardCardCache.clear()
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
@@ -36,10 +41,10 @@ class StepsUiTest {
 
         val title = context.getString(R.string.steps_title)
         rule.onNodeWithText(title).assertIsDisplayed()
-        rule.onNodeWithTag("stepsCount").assertIsDisplayed()
+        rule.onNodeWithTag("stepsCount", useUnmergedTree = true).assertIsDisplayed()
         rule.onNodeWithText("6.420", substring = true).assertIsDisplayed()
         rule.onNodeWithText("8.000", substring = true).assertIsDisplayed()
-        rule.onNodeWithTag("stepsProgressBar").assertIsDisplayed()
+        rule.onNodeWithTag("stepsProgressBar", useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test
@@ -137,15 +142,15 @@ class StepsUiTest {
         }
 
         val expectedSource = context.getString(R.string.steps_source_with_origins, "Fitbit")
-        rule.onNodeWithTag("stepsSource").assertDoesNotExist()
+        rule.onNodeWithTag("stepsSource", useUnmergedTree = true).assertDoesNotExist()
 
         rule.onNodeWithTag("stepsCardContent").performClick()
         rule.waitForIdle()
-        rule.onNodeWithTag("stepsSource").assertIsDisplayed()
+        rule.onNodeWithTag("stepsSource", useUnmergedTree = true).assertIsDisplayed()
         rule.onNodeWithText(expectedSource).assertIsDisplayed()
 
         rule.onNodeWithTag("stepsCardContent").performClick()
         rule.waitForIdle()
-        rule.onNodeWithTag("stepsSource").assertDoesNotExist()
+        rule.onNodeWithTag("stepsSource", useUnmergedTree = true).assertDoesNotExist()
     }
 }

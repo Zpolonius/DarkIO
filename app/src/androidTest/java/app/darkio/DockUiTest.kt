@@ -7,7 +7,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
@@ -91,8 +90,7 @@ class DockUiTest {
                 dragAfterLongPress = true,
             )
         }
-        rule.onNodeWithTag("shortcuts_${alfa.id}").performTouchInput { longClick() }
-        rule.waitForIdle()
+        rule.longPress(rule.onNodeWithTag("shortcuts_${alfa.id}"))
         assertEquals(1, menuCount)
         assertEquals(0, launchCount)
     }
