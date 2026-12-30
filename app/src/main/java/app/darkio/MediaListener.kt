@@ -5,6 +5,7 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import app.darkio.data.LatestNotificationStore
 import app.darkio.data.NotificationSnapshot
+import app.darkio.data.NotificationTarget
 import app.darkio.data.extractLatestNotification
 import app.darkio.data.resolveNotificationText
 import app.darkio.data.selectLatestNotification
@@ -31,6 +32,7 @@ class MediaListener : NotificationListenerService() {
     override fun onListenerConnected() {
         super.onListenerConnected()
         isConnected = true
+        LatestNotificationStore.canceller = { key -> cancelNotification(key) }
         scope.launch {
             if (!isConnected) return@launch
             refreshFromActiveNotifications()
@@ -41,6 +43,7 @@ class MediaListener : NotificationListenerService() {
         super.onListenerDisconnected()
         isConnected = false
         listenerJob.cancelChildren()
+        LatestNotificationStore.canceller = null
         LatestNotificationStore.clear()
     }
 
@@ -74,6 +77,7 @@ class MediaListener : NotificationListenerService() {
     override fun onDestroy() {
         isConnected = false
         scope.cancel()
+        LatestNotificationStore.canceller = null
         LatestNotificationStore.clear()
         appLabelCache.clear()
         super.onDestroy()
@@ -125,6 +129,13 @@ class MediaListener : NotificationListenerService() {
             isOngoing = isOngoing,
             isGroupSummary = isGroupSummary,
             isMedia = isMedia,
+            target = NotificationTarget(
+                packageName = pkg,
+                key = sbn.key,
+                user = sbn.user,
+                contentIntent = notification.contentIntent,
+                autoCancel = (flags and Notification.FLAG_AUTO_CANCEL) != 0,
+            ),
         )
     }
 
@@ -145,6 +156,7 @@ class MediaListener : NotificationListenerService() {
             isOngoing = raw.isOngoing,
             isGroupSummary = raw.isGroupSummary,
             isMedia = raw.isMedia,
+            target = raw.target,
         )
     }
 
@@ -156,5 +168,6 @@ class MediaListener : NotificationListenerService() {
         val isOngoing: Boolean,
         val isGroupSummary: Boolean,
         val isMedia: Boolean,
+        val target: NotificationTarget,
     )
 }
