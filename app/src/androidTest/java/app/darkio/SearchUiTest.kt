@@ -1,5 +1,6 @@
 package app.darkio
 
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -61,7 +62,9 @@ class SearchUiTest {
         val cards = rule.onAllNodesWithTag("homeCards").fetchSemanticsNodes().map { it.boundsInRoot }
         val clickables = rule.onAllNodes(hasClickAction()).fetchSemanticsNodes().filter { it.boundsInRoot.width > 0f && it.boundsInRoot.height > 0f }
         assertTrue(clickables.isNotEmpty())
-        clickables.filter { c -> cards.none { it.contains(c.boundsInRoot.topLeft) && it.contains(c.boundsInRoot.bottomRight) } }
+        // Kanterne tæller med: Rect.contains udelader højre og nederste kant, så en flade helt i bunden ville tælle som udenfor.
+        fun Rect.encloses(o: Rect) = o.left >= left && o.top >= top && o.right <= right && o.bottom <= bottom
+        clickables.filter { c -> cards.none { it.encloses(c.boundsInRoot) } }
             .forEach { assertTrue("trykbar over midten: ${it.boundsInRoot}", it.boundsInRoot.top >= middle) }
     }
 
@@ -100,6 +103,7 @@ class SearchUiTest {
         show()
         rule.onNodeWithTag("searchField").performTextInput("xyznonexistent")
         rule.onNodeWithText(noResults).assertIsDisplayed()
+        hideKeyboard()
         assertClickablesBelowMiddle()
     }
 
