@@ -102,6 +102,7 @@ fun SettingsScreen(
     requestAccess: ((HomeCard) -> Unit)? = null,
     calendarsOverride: List<DeviceCalendar>? = null,
     scrollToWorkHours: Boolean = false,
+    onOpenCategories: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -218,6 +219,7 @@ fun SettingsScreen(
                 }
             }
             LinkRow(R.string.hidden_apps_title, DarkIOColors.Ink, Modifier.clickable(role = Role.Button, onClick = onOpenHidden))
+            LinkRow(R.string.categories_title, DarkIOColors.Ink, Modifier.testTag("link_categories").clickable(role = Role.Button, onClick = onOpenCategories))
             LinkRow(
                 R.string.settings_reset_all,
                 DarkIOColors.Danger,
@@ -464,7 +466,13 @@ fun SettingsScreen(
         }
     }
     if (confirmingReset) {
-        ResetConfirmationSheet(
+        ConfirmationSheet(
+            title = stringResource(R.string.settings_reset_confirm_title),
+            text = stringResource(R.string.settings_reset_confirm_desc),
+            confirmLabel = R.string.settings_reset_confirm_action,
+            sheetTag = "resetConfirmationSheet",
+            confirmTag = "confirmReset",
+            cancelTag = "cancelReset",
             onConfirm = {
                 confirmingReset = false
                 onResetAll()
@@ -498,18 +506,22 @@ private fun LinkRow(res: Int, color: Color, modifier: Modifier) {
 
 @Composable
 internal fun StepButton(glyph: Int, description: Int, tag: String, onClick: () -> Unit) {
-    val label = stringResource(description)
+    StepButton(glyph, stringResource(description), tag, onClick = onClick)
+}
+
+@Composable
+internal fun StepButton(glyph: Int, label: String, tag: String, enabled: Boolean = true, onClick: () -> Unit) {
     Box(
         Modifier
             .testTag(tag)
             .size(DarkIOSize.TouchTarget)
             .clip(DarkIOShapes.Md)
             .background(DarkIOColors.Bg)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        BasicText(stringResource(glyph), style = DarkIOType.Button.copy(color = DarkIOColors.Ink))
+        BasicText(stringResource(glyph), style = DarkIOType.Button.copy(color = if (enabled) DarkIOColors.Ink else DarkIOColors.LineStrong))
     }
 }
 
@@ -556,8 +568,15 @@ private fun rememberAccessRequester(): (HomeCard) -> Unit {
     }
 }
 
+/** Bundark til handlinger, der ikke kan fortrydes. */
 @Composable
-private fun ResetConfirmationSheet(
+internal fun ConfirmationSheet(
+    title: String,
+    text: String,
+    confirmLabel: Int,
+    sheetTag: String,
+    confirmTag: String,
+    cancelTag: String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -572,7 +591,7 @@ private fun ResetConfirmationSheet(
             Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .testTag("resetConfirmationSheet")
+                .testTag(sheetTag)
                 .clip(DarkIOShapes.Sheet)
                 .background(DarkIOColors.Bg)
                 .pointerInput(Unit) { detectTapGestures { } }
@@ -580,18 +599,18 @@ private fun ResetConfirmationSheet(
                 .padding(DarkIOSpace.S4),
         ) {
             BasicText(
-                stringResource(R.string.settings_reset_confirm_title),
+                title,
                 style = DarkIOType.Label.copy(color = DarkIOColors.InkMuted),
             )
             Spacer(Modifier.height(DarkIOSpace.S2))
             BasicText(
-                stringResource(R.string.settings_reset_confirm_desc),
+                text,
                 style = DarkIOType.Body.copy(color = DarkIOColors.InkSoft),
             )
             Spacer(Modifier.height(DarkIOSpace.S4))
-            SheetActionButton("confirmReset", R.string.settings_reset_confirm_action, DarkIOColors.Danger, onConfirm)
+            SheetActionButton(confirmTag, confirmLabel, DarkIOColors.Danger, onConfirm)
             Spacer(Modifier.height(DarkIOSpace.S2))
-            SheetActionButton("cancelReset", R.string.settings_reset_cancel, DarkIOColors.Ink, onDismiss)
+            SheetActionButton(cancelTag, R.string.settings_reset_cancel, DarkIOColors.Ink, onDismiss)
         }
     }
 }

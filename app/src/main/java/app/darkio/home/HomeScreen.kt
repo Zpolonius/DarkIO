@@ -77,7 +77,6 @@ import app.darkio.dashboard.StepsCard
 import app.darkio.dashboard.WorkoutCard
 import app.darkio.dashboard.BuildPage
 import app.darkio.dashboard.sharedFocusUsageCache
-import app.darkio.data.AppCategory
 import app.darkio.data.AppEntry
 import app.darkio.data.AppLists
 import app.darkio.data.BALANCE_PAGE
@@ -109,6 +108,7 @@ import app.darkio.drawer.AppMenuSheet
 import app.darkio.drawer.SearchField
 import app.darkio.drawer.SearchResultsPane
 import app.darkio.drawer.searchApps
+import app.darkio.settings.CategoriesScreen
 import app.darkio.settings.HiddenAppsScreen
 import app.darkio.settings.SettingsScreen
 import app.darkio.settings.WorkoutProgramScreen
@@ -131,7 +131,7 @@ fun HomeScreen(
     onLaunch: (AppEntry) -> Unit,
     onSetHidden: (AppEntry, Boolean) -> Unit,
     onSetFavorites: (List<Pair<AppEntry, Int?>>) -> Unit,
-    onSetCategory: (AppEntry, AppCategory) -> Unit,
+    onSetCategory: (AppEntry, String) -> Unit,
     onAppInfo: (AppEntry) -> Unit,
     onUninstall: (AppEntry) -> Unit,
     homeSignal: Int = 0,
@@ -161,6 +161,10 @@ fun HomeScreen(
     canSetTimer: ((Intent) -> Boolean)? = null,
     onStartTimer: ((Intent) -> Unit)? = null,
     wallMillis: () -> Long = System::currentTimeMillis,
+    onAddCategory: (String) -> Unit = {},
+    onRenameCategory: (String, String) -> Unit = { _, _ -> },
+    onDeleteCategory: (String) -> Unit = {},
+    onMoveCategory: (id: String, up: Boolean) -> Unit = { _, _ -> },
 ) {
     val context = LocalContext.current
     var resumeTick by remember { mutableIntStateOf(0) }
@@ -208,6 +212,7 @@ fun HomeScreen(
     var timerPickerOpen by rememberSaveable { mutableStateOf(false) }
     var hiddenOpen by rememberSaveable { mutableStateOf(false) }
     var workoutOpen by rememberSaveable { mutableStateOf(false) }
+    var categoriesOpen by rememberSaveable { mutableStateOf(false) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var scrollToWorkHours by rememberSaveable { mutableStateOf(false) }
     var openWorkHoursHandled by rememberSaveable { mutableIntStateOf(0) }
@@ -220,6 +225,7 @@ fun HomeScreen(
             scrollToWorkHours = false
             hiddenOpen = false
             workoutOpen = false
+            categoriesOpen = false
             fyraftenError = false
             pager.scrollToPage(0)
         }
@@ -232,6 +238,7 @@ fun HomeScreen(
             timerPickerOpen = false
             hiddenOpen = false
             workoutOpen = false
+            categoriesOpen = false
             scrollToWorkHours = true
             settingsOpen = true
         }
@@ -259,6 +266,7 @@ fun HomeScreen(
     }
     BackHandler(enabled = hiddenOpen) { hiddenOpen = false }
     BackHandler(enabled = workoutOpen) { workoutOpen = false }
+    BackHandler(enabled = categoriesOpen) { categoriesOpen = false }
     BackHandler(enabled = menuApp != null) { menuAppId = null }
     BackHandler(enabled = mediaPickerOpen) { mediaPickerOpen = false }
     BackHandler(enabled = timerPickerOpen) { timerPickerOpen = false }
@@ -271,12 +279,17 @@ fun HomeScreen(
         WorkoutProgramScreen()
         return
     }
+    if (categoriesOpen) {
+        CategoriesScreen(apps.categories, apps.visible + apps.hidden, onAddCategory, onRenameCategory, onDeleteCategory, onMoveCategory)
+        return
+    }
     if (settingsOpen) {
         SettingsScreen(
             settings = settings,
             onChange = onSettingsChange,
             onOpenHidden = { hiddenOpen = true },
             onOpenWorkout = { workoutOpen = true },
+            onOpenCategories = { categoriesOpen = true },
             onResetAll = {
                 settingsOpen = false
                 scrollToWorkHours = false
@@ -653,6 +666,7 @@ fun HomeScreen(
                 onDismiss = { drawerOpen = false },
                 modifier = Modifier.statusBarsPadding().imePadding().heightIn(max = maxHeight * DarkIOSize.DrawerMaxFraction),
                 elapsedRealtime = elapsedRealtime,
+                categories = apps.categories,
             )
         }
         if (mediaPickerOpen || timerPickerOpen) {
@@ -663,6 +677,7 @@ fun HomeScreen(
                 onLaunch = { if (timerPickerOpen) onSetTimerApp(it) else onToggleMedia(it, true); closePicker() },
                 onMenu = {},
                 onDismiss = closePicker,
+                categories = apps.categories,
                 modifier = Modifier.align(Alignment.BottomCenter).statusBarsPadding().imePadding().heightIn(max = maxHeight * DarkIOSize.DrawerMaxFraction).testTag(if (timerPickerOpen) "timerPicker" else "mediaPicker"),
             )
         }
@@ -696,6 +711,7 @@ fun HomeScreen(
                     close()
                 },
                 onHide = { onSetHidden(menuApp, true); close() },
+                categories = apps.categories,
                 onSetCategory = { onSetCategory(menuApp, it); close() },
                 onAppInfo = { onAppInfo(menuApp); close() },
                 onUninstall = { onUninstall(menuApp); close() },

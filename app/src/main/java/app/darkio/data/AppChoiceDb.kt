@@ -12,12 +12,13 @@ import androidx.room.RoomDatabase
 import androidx.room.Transaction
 import androidx.room.Upsert
 import androidx.room.migration.Migration
+import androidx.room.withTransaction
 import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 /**
  * Brugerens valg for én app. Rækker slettes aldrig, så en geninstalleret app husker sine valg.
- * [customCategory] er kategoriens slug; [favoriteSlot] er pladsen (0-3) i docken, null hvis appen ikke er favorit.
+ * [customCategory] er kategoriens [Category.id]; [favoriteSlot] er pladsen (0-3) i docken, null hvis appen ikke er favorit.
  */
 @Entity(tableName = "app_choice", primaryKeys = ["packageName", "activity", "userSerial"])
 data class AppChoice(
@@ -48,8 +49,44 @@ data class MediaApp(
     val position: Int,
 )
 
+/**
+ * Redigerbar app-kategori; "alle" gemmes ikke. [id] ændres aldrig (standardkategorier bruger deres slug), så apps bliver i
+ * kategorien ved omdøbning. [name] er null, indtil brugeren omdøber; så vises teksten fra strings.xml.
+ */
+@Entity(tableName = "category", primaryKeys = ["id"])
+data class Category(val id: String, val name: String?, val position: Int)
+
 @Dao
 abstract class AppChoiceDao {
+    @Query("SELECT * FROM category ORDER BY position")
+    abstract fun categories(): Flow<List<Category>>
+
+    @Query("SELECT * FROM category ORDER BY position")
+    protected abstract suspend fun categoryList(): List<Category>
+
+    @Upsert
+    protected abstract suspend fun upsertCategories(categories: List<Category>)
+
+    @Transaction
+    open suspend fun addCategory(id: String, name: String) {
+        upsertCategories(listOf(Category(id, name, (categoryList().maxOfOrNull { it.position } ?: -1) + 1)))
+    }
+
+    @Query("UPDATE category SET name = :name WHERE id = :id")
+    abstract suspend fun renameCategory(id: String, name: String)
+
+    /** "andet" er landingssted og kan ikke slettes. app_choice røres ikke. */
+    @Query("DELETE FROM category WHERE id = :id AND id != 'andet'")
+    abstract suspend fun deleteCategory(id: String)
+
+    @Transaction
+    open suspend fun moveCategory(id: String, up: Boolean) {
+        upsertCategories(movedCategories(categoryList(), id, up))
+    }
+
+    @Query("DELETE FROM category")
+    abstract suspend fun clearAllCategories()
+
     @Query("SELECT * FROM app_choice")
     abstract fun all(): Flow<List<AppChoice>>
 
@@ -138,16 +175,32 @@ val MIGRATION_5_6 = object : Migration(5, 6) {
     }
 }
 
-@Database(entities = [AppChoice::class, PageShortcut::class, MediaApp::class, WorkoutDay::class, WorkoutRecord::class], version = 6, exportSchema = true)
+fun seedCategories(db: SupportSQLiteDatabase) {
+    DEFAULT_CATEGORIES.forEach {
+        db.execSQL("INSERT OR REPLACE INTO `category` (`id`, `name`, `position`) VALUES (?, NULL, ?)", arrayOf<Any>(it.id, it.position))
+    }
+}
+
+/** Version 7 tilføjer category med standardkategorierne. Ingen eksisterende tabeller eller rækker røres. */
+val MIGRATION_6_7 = object : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS `category` (`id` TEXT NOT NULL, `name` TEXT, `position` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+        seedCategories(db)
+    }
+}
+
+@Database(entities = [AppChoice::class, PageShortcut::class, MediaApp::class, Category::class, WorkoutDay::class, WorkoutRecord::class], version = 7, exportSchema = true)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun choices(): AppChoiceDao
     abstract fun workouts(): WorkoutDao
 
-    @Transaction
-    open suspend fun resetAll() {
+    /** Alt eller intet, så appen aldrig står uden kategorier. */
+    suspend fun resetAll() = withTransaction {
         choices().clearAllChoices()
         choices().clearAllShortcuts()
         choices().clearAllMediaApps()
+        choices().clearAllCategories()
+        seedCategories(openHelper.writableDatabase)
         workouts().clearAllRecords()
         workouts().clearAllDays()
         seedWorkoutDays(openHelper.writableDatabase)
@@ -156,16 +209,20 @@ abstract class AppDatabase : RoomDatabase() {
     companion object {
         @Volatile private var instance: AppDatabase? = null
 
+        /** Indholdet i en ny database. */
+        val SEED = object : RoomDatabase.Callback() {
+            override fun onCreate(db: SupportSQLiteDatabase) {
+                super.onCreate(db)
+                seedWorkoutDays(db)
+                seedCategories(db)
+            }
+        }
+
         /** Én database pr. proces, så rotation ikke åbner en ny hver gang. */
         fun open(context: Context): AppDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "darkio.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
-                .addCallback(object : RoomDatabase.Callback() {
-                    override fun onCreate(db: SupportSQLiteDatabase) {
-                        super.onCreate(db)
-                        seedWorkoutDays(db)
-                    }
-                })
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+                .addCallback(SEED)
                 .build().also { instance = it }
         }
     }

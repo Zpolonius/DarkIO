@@ -214,12 +214,12 @@ class DrawerUiTest {
     @Test
     fun switchingCategoryFiltersGridAndShowsHeader() {
         val testApps = listOf(
-            AppEntry("s1", "ChatApp", category = AppCategory.SOCIAL),
-            AppEntry("g1", "PixelGame", category = AppCategory.GAME),
-            AppEntry("p1", "CameraPro", category = AppCategory.PHOTO),
-            AppEntry("w1", "OfficeSuite", category = AppCategory.WORK),
-            AppEntry("t1", "MapNav", category = AppCategory.TOOL),
-            AppEntry("o1", "MiscTool", category = AppCategory.OTHER),
+            AppEntry("s1", "ChatApp", category = AppCategory.SOCIAL.slug),
+            AppEntry("g1", "PixelGame", category = AppCategory.GAME.slug),
+            AppEntry("p1", "CameraPro", category = AppCategory.PHOTO.slug),
+            AppEntry("w1", "OfficeSuite", category = AppCategory.WORK.slug),
+            AppEntry("t1", "MapNav", category = AppCategory.TOOL.slug),
+            AppEntry("o1", "MiscTool", category = AppCategory.OTHER.slug),
         )
         rule.setContent { HomeScreen(apps = AppLists(testApps, emptyList()), hintSeen = true, onHintSeen = {}, onLaunch = {}, onSetHidden = { _, _ -> }, onSetFavorites = {}, onSetCategory = { _, _ -> }, onAppInfo = {}, onUninstall = {}) }
         rule.onNodeWithTag("homePager").performTouchInput { swipeUp() }

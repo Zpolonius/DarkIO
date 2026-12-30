@@ -20,6 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -33,8 +34,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import app.darkio.R
-import app.darkio.data.AppCategory
 import app.darkio.data.AppEntry
+import app.darkio.data.Category
 import app.darkio.ui.theme.DarkIOColors
 import app.darkio.ui.theme.DarkIOShapes
 import app.darkio.ui.theme.DarkIOSize
@@ -53,7 +54,8 @@ fun AppMenuSheet(
     isMedia: Boolean,
     onToggleMedia: () -> Unit,
     onHide: () -> Unit,
-    onSetCategory: (AppCategory) -> Unit,
+    categories: List<Category>,
+    onSetCategory: (String) -> Unit,
     onAppInfo: () -> Unit,
     onUninstall: () -> Unit,
     modifier: Modifier = Modifier,
@@ -85,8 +87,10 @@ fun AppMenuSheet(
                 modifier = Modifier.padding(horizontal = DarkIOSpace.S4, vertical = DarkIOSpace.S2),
             )
             if (pickingCategory) {
-                AppCategory.entries.filter { it != AppCategory.ALL }.forEach { category ->
-                    MenuRow(stringResource(category.labelRes), DarkIOColors.Ink, Modifier.testTag("menuCategory_${category.slug}")) { onSetCategory(category) }
+                categories.forEach { category ->
+                    key(category.id) {
+                        MenuRow(categoryName(category), DarkIOColors.Ink, Modifier.testTag("menuCategory_${category.id}")) { onSetCategory(category.id) }
+                    }
                 }
             } else {
                 MenuRow(stringResource(if (isFavorite) R.string.menu_unfavorite else R.string.menu_favorite), DarkIOColors.Ink, Modifier.testTag("menuFavorite"), onToggleFavorite)

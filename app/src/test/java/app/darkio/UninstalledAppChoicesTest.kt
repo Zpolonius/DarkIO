@@ -12,7 +12,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class UninstalledAppChoicesTest {
-    private val installedApp = AppEntry(appId("app.installed", "Main", 0), "Installed", category = AppCategory.WORK)
+    private val installedApp = AppEntry(appId("app.installed", "Main", 0), "Installed", category = AppCategory.WORK.slug)
 
     @Test
     fun choicesForUninstalledAppsAreIgnoredInListsAndSlots() {

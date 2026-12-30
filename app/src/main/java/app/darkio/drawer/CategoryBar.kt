@@ -3,13 +3,22 @@ package app.darkio.drawer
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,31 +37,55 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import app.darkio.data.AppCategory
+import app.darkio.data.Category
 import app.darkio.ui.theme.DarkIOColors
 import app.darkio.ui.theme.DarkIOShapes
 import app.darkio.ui.theme.DarkIOSize
 
-/** Bundbar i skuffen med 7 kategori-ikoner (mindst 48 dp trykflade). */
+/** Brugerens navn, ellers standardnavnet fra strings.xml. */
 @Composable
-fun CategoryBar(selectedCategory: AppCategory, onSelectCategory: (AppCategory) -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth().height(DarkIOSize.TouchTarget), Arrangement.SpaceEvenly, Alignment.CenterVertically) {
-        AppCategory.entries.forEach { cat ->
-            val sel = cat == selectedCategory
-            val desc = stringResource(cat.labelRes)
-            Box(
-                Modifier.size(DarkIOSize.TouchTarget).clip(DarkIOShapes.Pill)
-                    .then(if (sel) Modifier.background(DarkIOColors.Accent) else Modifier)
-                    .clickable(role = Role.Tab) { onSelectCategory(cat) }
-                    .semantics { contentDescription = desc; selected = sel },
-                Alignment.Center,
-            ) { CategoryIcon(cat, tint = if (sel) DarkIOColors.Bg else DarkIOColors.InkMuted) }
+fun categoryName(category: Category): String =
+    category.name ?: stringResource(AppCategory.entries.first { it.slug == category.id }.labelRes)
+
+/**
+ * Bundbar i skuffen med "alle" og brugerens kategorier (mindst 48 dp trykflade). Ikonerne fordeles over bredden; er der ikke
+ * plads til dem alle, rulles baren vandret, så den valgte er synlig. [selectedId] er "alle" eller et kategori-id.
+ */
+@Composable
+fun CategoryBar(categories: List<Category>, selectedId: String, onSelectCategory: (String) -> Unit, modifier: Modifier = Modifier) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()).widthIn(min = maxWidth).height(DarkIOSize.TouchTarget),
+            Arrangement.SpaceEvenly,
+            Alignment.CenterVertically,
+        ) {
+            CategoryTab(AppCategory.ALL, stringResource(AppCategory.ALL.labelRes), selectedId == AppCategory.ALL.slug) { onSelectCategory(AppCategory.ALL.slug) }
+            categories.forEach { category ->
+                key(category.id) {
+                    val icon = AppCategory.entries.firstOrNull { it.slug == category.id }
+                    CategoryTab(icon, categoryName(category), selectedId == category.id) { onSelectCategory(category.id) }
+                }
+            }
         }
     }
 }
 
-/** Stregikoner på et 24-gitter med glyph-stroke 1.9, runde ender og hjørner, ingen fyld. */
 @Composable
-fun CategoryIcon(category: AppCategory, tint: Color, modifier: Modifier = Modifier) {
+private fun CategoryTab(icon: AppCategory?, description: String, sel: Boolean, onClick: () -> Unit) {
+    val requester = remember { BringIntoViewRequester() }
+    LaunchedEffect(sel) { if (sel) requester.bringIntoView() }
+    Box(
+        Modifier.bringIntoViewRequester(requester).size(DarkIOSize.TouchTarget).clip(DarkIOShapes.Pill)
+            .then(if (sel) Modifier.background(DarkIOColors.Accent) else Modifier)
+            .clickable(role = Role.Tab, onClick = onClick)
+            .semantics { contentDescription = description; selected = sel },
+        Alignment.Center,
+    ) { CategoryIcon(icon, tint = if (sel) DarkIOColors.Bg else DarkIOColors.InkMuted) }
+}
+
+/** Stregikoner på et 24-gitter med glyph-stroke 1.9, runde ender og hjørner, ingen fyld. null = brugerens egne kategorier (et mærkat). */
+@Composable
+fun CategoryIcon(category: AppCategory?, tint: Color, modifier: Modifier = Modifier) {
     val strokePx = with(LocalDensity.current) { DarkIOSize.GlyphStroke.toPx() }
     Canvas(modifier.size(DarkIOSize.GlyphSize)) {
         val s = size.width / 24f
@@ -108,6 +141,12 @@ fun CategoryIcon(category: AppCategory, tint: Color, modifier: Modifier = Modifi
             }
             AppCategory.OTHER -> listOf(x(6f), x(12f), x(18f)).forEach {
                 drawCircle(tint, x(1.6f), Offset(it, y(12f)), style = stroke)
+            }
+            null -> {
+                drawPath(Path().apply {
+                    moveTo(x(4f), y(5f)); lineTo(x(12f), y(5f)); lineTo(x(20f), y(13f)); lineTo(x(13f), y(20f)); lineTo(x(4f), y(11f)); close()
+                }, tint, style = stroke)
+                drawCircle(tint, x(1.2f), Offset(x(8f), y(9f)), style = stroke)
             }
         }
     }
