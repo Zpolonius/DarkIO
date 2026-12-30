@@ -19,7 +19,7 @@ DarkIO er en personlig launcher til en Pixel 10 med Android 16, bygget i Kotlin 
 
 | | |
 |---|---|
-| **Tre sider** | *i dag* (ur, næste aftale, fokus, dagens tip), *træning* (dagens pas, ugen, skridt, forbrændt) og *byg* (dagens vibe-coding-tip og tidligere tips) |
+| **Tre sider** | *i dag* (ur, næste aftale, fokus, seneste notifikation), *træning* (dagens pas, ugen, skridt, forbrændt) og *byg* (dagens vibe-coding-tip og kort til AI-apps) |
 | **Fast dock** | 4 favoritter og søgefeltet står samme sted på alle sider; over docken skifter 4 genveje med siden |
 | **App-skuffe** | Gitter med rigtige app-ikoner, kategorier i en bundbar, søgning nederst og skjulte apps |
 | **Dashboard** | Kalender, fokus (skærmtid og oplåsninger), skridt og forbrændte kalorier fra Health Connect, dagens træning |
