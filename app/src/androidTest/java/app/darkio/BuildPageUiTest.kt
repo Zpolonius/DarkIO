@@ -236,6 +236,9 @@ class BuildPageUiTest {
                 rule.onAllNodesWithTag("aiShortcut_Claude1").fetchSemanticsNodes().isNotEmpty()
         }
 
+        rule.mainClock.advanceTimeBy(2_000) // Hele tippet skal være skrevet, før højden måles.
+        rule.waitForIdle()
+
         val tip = rule.onNodeWithTag("buildTipCard").getUnclippedBoundsInRoot()
         val first = rule.onNodeWithTag("aiCard_${claude.id}").getUnclippedBoundsInRoot()
         val last = rule.onNodeWithTag("aiCard_${gemini.id}").getUnclippedBoundsInRoot()
@@ -267,7 +270,8 @@ class BuildPageUiTest {
         }
         rule.onNodeWithTag("pageDot2").performClick()
         rule.waitForIdle()
-        rule.onNodeWithTag("homePager").performTouchInput { swipeUp() }
+        // Start på et kort: det er dér, rulningen ellers ville tage swipet.
+        rule.onNodeWithTag("aiCard_${claude.id}").performTouchInput { swipeUp(startY = centerY, endY = centerY - 900f) }
         rule.onNodeWithTag("drawerGrid").assertIsDisplayed()
     }
 

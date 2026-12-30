@@ -3,6 +3,7 @@ package app.darkio
 import android.app.NotificationManager
 import android.content.ClipboardManager
 import android.content.Context
+import android.view.KeyEvent
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
@@ -24,6 +25,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -272,6 +274,23 @@ class TipCardUiTest {
         rule.waitUntil(10_000) {
             rule.mainClock.advanceTimeBy(500)
             TypewriterPlayed.hasPlayed("notification:4")
+        }
+    }
+
+    @Test
+    fun notificationIsNotTypedBehindTheDrawer() {
+        showHome()
+        rule.onNodeWithTag("homePager").performTouchInput { swipeUp() }
+        rule.onNodeWithTag("drawerGrid").assertIsDisplayed()
+        LatestNotificationStore.update(LatestNotification("Signal", "Bo", "Ny besked", 5L))
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(3_000)
+        assertFalse(TypewriterPlayed.hasPlayed("notification:5"))
+
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        rule.waitUntil(10_000) {
+            rule.mainClock.advanceTimeBy(500)
+            TypewriterPlayed.hasPlayed("notification:5")
         }
     }
 }
