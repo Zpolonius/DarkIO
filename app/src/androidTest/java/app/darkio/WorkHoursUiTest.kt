@@ -1,15 +1,22 @@
 package app.darkio
 
+import android.app.NotificationManager
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.test.platform.app.InstrumentationRegistry
 import app.darkio.dashboard.CalendarEvent
 import app.darkio.dashboard.DeviceCalendar
@@ -114,14 +121,22 @@ class WorkHoursUiTest {
         }
 
         rule.onNodeWithTag("workHoursBadge").assertExists()
-        rule.onNodeWithTag("fyraftenButton").assertExists()
+        rule.onNodeWithTag("fyraftenButton").assertDoesNotExist()
         rule.onNodeWithContentDescription("WorkApp").assertExists()
         rule.onNodeWithContentDescription("PersonalApp").assertDoesNotExist()
         rule.onNodeWithText("Work Meeting").assertExists()
         rule.onNodeWithText("Dentist").assertDoesNotExist()
-        // Balance-siden har ingen arbejdsting: mærkat, Fyraften og arbejdsrækken hører til side 1.
-        rule.onNodeWithTag("pageDot4").performClick()
-        rule.waitForIdle()
+        // Arbejde-siden: arbejdsaftaler, Fyraften og egen (tom) række, ikke side 1's arbejdsrække.
+        goTo(5)
+        rule.onNodeWithTag("page5").assertTextEquals("arbejde")
+        rule.onNodeWithTag("fyraftenButton").assertIsDisplayed()
+        rule.onNodeWithText("Work Meeting").assertIsDisplayed()
+        rule.onNodeWithText("Dentist").assertDoesNotExist()
+        rule.onNodeWithTag("shortcuts").assertIsDisplayed()
+        rule.onNodeWithContentDescription("WorkApp").assertDoesNotExist()
+        rule.onNodeWithTag("workHoursBadge").assertDoesNotExist()
+        // Balance-siden har ingen arbejdsting: mærkat og arbejdsrækken hører til side 1, Fyraften til arbejde.
+        goTo(4)
         rule.onNodeWithTag("page4").assertExists()
         rule.onNodeWithTag("workHoursBadge").assertDoesNotExist()
         rule.onNodeWithTag("fyraftenButton").assertDoesNotExist()
@@ -170,6 +185,13 @@ class WorkHoursUiTest {
         }
 
         // Check evening
+        rule.onNodeWithTag("pageDot5").assertDoesNotExist()
+        goTo(4)
+        rule.onNodeWithTag("homePager").performTouchInput { swipeLeft() }
+        rule.waitForIdle()
+        rule.onNodeWithTag("pageDot4").assertIsSelected()
+        rule.onNodeWithTag("fyraftenButton").assertDoesNotExist()
+        goTo(0)
         rule.onNodeWithTag("workHoursBadge").assertDoesNotExist()
         rule.onNodeWithTag("fyraftenButton").assertDoesNotExist()
         rule.onNodeWithContentDescription("PersonalApp").assertExists()
@@ -225,9 +247,9 @@ class WorkHoursUiTest {
 
         // Before click: work mode
         rule.onNodeWithTag("workHoursBadge").assertExists()
-        rule.onNodeWithTag("fyraftenButton").assertExists()
         rule.onNodeWithTag("fyraftenError").assertDoesNotExist()
         rule.onNodeWithContentDescription("WorkApp").assertExists()
+        goTo(5)
 
         // Tap Fyraften
         rule.onNodeWithTag("fyraftenButton").performClick()
@@ -237,7 +259,10 @@ class WorkHoursUiTest {
         assertTrue(zenRuleInvoked)
         assertEquals(wednesday10am.toLocalDate(), currentSettings.workEndOverrideDate)
 
-        // After click: personal mode immediately, no error shown
+        // After click: personal mode immediately, no error shown, side 1 og arbejde-siden er væk
+        rule.onNodeWithTag("page0").assertIsDisplayed()
+        rule.onNodeWithTag("pageDot0").assertIsSelected()
+        rule.onNodeWithTag("pageDot5").assertDoesNotExist()
         rule.onNodeWithTag("workHoursBadge").assertDoesNotExist()
         rule.onNodeWithTag("fyraftenButton").assertDoesNotExist()
         rule.onNodeWithTag("fyraftenError").assertDoesNotExist()
@@ -279,10 +304,95 @@ class WorkHoursUiTest {
         }
 
         rule.onNodeWithTag("fyraftenError").assertDoesNotExist()
+        goTo(5)
         rule.onNodeWithTag("fyraftenButton").performClick()
         rule.waitForIdle()
 
         rule.onNodeWithTag("fyraftenError").assertIsDisplayed()
         rule.onNodeWithText(context.getString(R.string.work_fyraften_error)).assertIsDisplayed()
+    }
+
+    private val wednesdayMorning = ZonedDateTime.of(2026, 11, 18, 10, 0, 0, 0, ZoneId.of("Europe/Copenhagen"))
+    private val wednesdayNight = wednesdayMorning.withHour(20)
+
+    private fun goTo(page: Int) {
+        rule.onNodeWithTag("pageDot$page").performClick()
+        rule.waitForIdle()
+    }
+
+    /** Hjemmet med et ur, testen kan stille: ny nowProvider får skærmen til at læse tiden igen. */
+    @Composable
+    private fun Home(now: ZonedDateTime, settings: Settings = Settings(), filter: Int = NotificationManager.INTERRUPTION_FILTER_ALL) {
+        HomeScreen(
+            apps = splitApps(emptyList(), emptySet()),
+            hintSeen = true,
+            onHintSeen = {},
+            onLaunch = {},
+            onSetHidden = { _, _ -> },
+            onSetFavorites = {},
+            onSetCategory = { _, _ -> },
+            onAppInfo = {},
+            onUninstall = {},
+            settings = settings,
+            nowProvider = { now },
+            interruptionFilterProvider = { filter },
+        )
+    }
+
+    @Test
+    fun workPageDisappearingWhileShownGoesToFirstPage() {
+        var now by mutableStateOf(wednesdayMorning)
+        rule.setContent { Home(now) }
+        goTo(5)
+        rule.onNodeWithTag("page5").assertIsDisplayed()
+
+        now = wednesdayNight
+        rule.waitForIdle()
+
+        rule.onNodeWithTag("page0").assertIsDisplayed()
+        rule.onNodeWithTag("pageDot0").assertIsSelected()
+        rule.onNodeWithTag("pageDot5").assertDoesNotExist()
+    }
+
+    @Test
+    fun noFyraftenButtonOnWorkPageInBedtime() {
+        // Nattevagt: arbejdstid og Sengetid på samme tid.
+        val nightShift = Settings(workStartMinutes = 20 * 60, workEndMinutes = 6 * 60)
+        var filter by mutableStateOf(NotificationManager.INTERRUPTION_FILTER_ALL)
+        rule.setContent { Home(wednesdayMorning.withHour(23), settings = nightShift, filter = filter) }
+        goTo(5)
+        rule.onNodeWithTag("fyraftenButton").assertIsDisplayed()
+
+        filter = NotificationManager.INTERRUPTION_FILTER_PRIORITY
+        rule.waitForIdle()
+        rule.onNodeWithTag("page5").assertIsDisplayed()
+        rule.onNodeWithTag("fyraftenButton").assertDoesNotExist()
+    }
+
+    @Test
+    fun workHoursStartingAndEndingDoesNotMoveAnotherPage() {
+        var now by mutableStateOf(wednesdayNight)
+        rule.setContent { Home(now) }
+        goTo(4)
+        listOf(wednesdayMorning, wednesdayNight).forEach {
+            now = it
+            rule.waitForIdle()
+            rule.onNodeWithTag("page4").assertIsDisplayed()
+            rule.onNodeWithTag("pageDot4").assertIsSelected()
+        }
+    }
+
+    @Test
+    fun restoredWorkPageOutsideWorkHoursShowsFirstPage() {
+        var now = wednesdayMorning
+        val restoration = StateRestorationTester(rule)
+        restoration.setContent { Home(now) }
+        goTo(5)
+
+        now = wednesdayNight
+        restoration.emulateSavedInstanceStateRestore()
+
+        rule.onNodeWithTag("page0").assertIsDisplayed()
+        rule.onNodeWithTag("pageDot0").assertIsSelected()
     }
 }

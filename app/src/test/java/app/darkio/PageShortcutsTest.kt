@@ -2,6 +2,7 @@ package app.darkio
 
 import app.darkio.data.AppEntry
 import app.darkio.data.PageShortcut
+import app.darkio.data.WORK_PAGE
 import app.darkio.data.WORK_SHORTCUTS_PAGE
 import app.darkio.data.appId
 import app.darkio.data.buildAppLists
@@ -35,6 +36,17 @@ class PageShortcutsTest {
         assertEquals(mapOf(a.id to 2), lists.shortcutSlots[3])
         assertEquals(mapOf(a.id to 3), lists.shortcutSlots[WORK_SHORTCUTS_PAGE])
         assertEquals(emptyMap<String, Int>(), lists.shortcutSlots[4])
+    }
+
+    @Test
+    fun workPageHasItsOwnRowAndStoredRowsStayPut() {
+        val stored = listOf(0, 1, 2, 3, 4, WORK_SHORTCUTS_PAGE).mapIndexed { i, page -> PageShortcut(page, "a", "A", 0, i % 4) }
+        val before = buildAppLists(listOf(a, b), emptyList(), stored).shortcutSlots
+        assertEquals(emptyMap<String, Int>(), before[WORK_PAGE])
+        val after = buildAppLists(listOf(a, b), emptyList(), stored + PageShortcut(WORK_PAGE, "b", "B", 0, 2)).shortcutSlots
+        assertEquals(mapOf(b.id to 2), after[WORK_PAGE])
+        assertEquals(before - WORK_PAGE, after - WORK_PAGE)
+        assertEquals(mapOf(a.id to 1), after[WORK_SHORTCUTS_PAGE])
     }
 
     @Test

@@ -18,6 +18,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import app.darkio.data.AppEntry
 import app.darkio.data.AppLists
 import app.darkio.home.HomeScreen
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -35,9 +37,9 @@ class SearchUiTest {
 
     private var hostView: android.view.View? = null
 
-    private fun show() = rule.setContent {
+    private fun show(now: ZonedDateTime = ZonedDateTime.now()) = rule.setContent {
         hostView = androidx.compose.ui.platform.LocalView.current
-        HomeScreen(apps = AppLists(apps, emptyList()), hintSeen = true, onHintSeen = {}, onLaunch = { launched = it }, onSetHidden = { _, _ -> }, onSetFavorites = {}, onSetCategory = { _, _ -> }, onAppInfo = {}, onUninstall = {})
+        HomeScreen(apps = AppLists(apps, emptyList()), hintSeen = true, onHintSeen = {}, onLaunch = { launched = it }, onSetHidden = { _, _ -> }, onSetFavorites = {}, onSetCategory = { _, _ -> }, onAppInfo = {}, onUninstall = {}, nowProvider = { now })
     }
 
     private fun imeVisible() = androidx.core.view.ViewCompat.getRootWindowInsets(hostView!!)
@@ -96,6 +98,15 @@ class SearchUiTest {
         rule.onNodeWithTag("pageDot4").performClick()
         rule.waitForIdle()
         rule.onNodeWithTag("focusCard").assertIsDisplayed()
+        assertClickablesBelowMiddle()
+    }
+
+    @Test
+    fun workPageClickablesBelowMiddle() {
+        show(ZonedDateTime.of(2026, 11, 18, 10, 0, 0, 0, ZoneId.of("Europe/Copenhagen")))
+        rule.onNodeWithTag("pageDot5").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("fyraftenButton").assertIsDisplayed()
         assertClickablesBelowMiddle()
     }
 

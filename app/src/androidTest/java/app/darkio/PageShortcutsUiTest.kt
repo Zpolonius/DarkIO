@@ -22,8 +22,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.test.platform.app.InstrumentationRegistry
 import app.darkio.data.AppEntry
+import app.darkio.data.WORK_PAGE
+import app.darkio.data.WORK_SHORTCUTS_PAGE
 import app.darkio.data.splitApps
 import app.darkio.home.HomeScreen
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -40,6 +44,9 @@ class PageShortcutsUiTest {
     private var apps by mutableStateOf(installed)
     private var launched = 0
     private var favs by mutableStateOf(emptyMap<String, Int>())
+    // Fast tid uden for arbejdstid, så side 1 viser den personlige række.
+    private val outsideWorkHours = ZonedDateTime.of(2026, 11, 18, 20, 0, 0, 0, ZoneId.of("Europe/Copenhagen"))
+    private var now by mutableStateOf(outsideWorkHours)
 
     private fun id(name: String) = installed.first { it.label == name }.id
 
@@ -48,6 +55,7 @@ class PageShortcutsUiTest {
         rule.setContent {
             HomeScreen(
                 apps = splitApps(apps, hidden).copy(shortcutSlots = shortcuts, favoriteSlots = favs),
+                nowProvider = now.let { time -> { time } }, // Ny funktion pr. tid, så skærmen læser uret igen.
                 hintSeen = hintSeen, onHintSeen = {}, onLaunch = { launched++ }, onSetHidden = { _, _ -> },
                 onSetFavorites = { ch -> favs = favs + ch.mapNotNull { (a, s) -> s?.let { a.id to it } } },
                 onSetCategory = { _, _ -> }, onAppInfo = {}, onUninstall = {},
@@ -100,6 +108,26 @@ class PageShortcutsUiTest {
         rule.onNodeWithText(context.getString(R.string.menu_unshortcut)).performClick()
         rule.onNodeWithTag("shortcuts_${id("Charlie")}").assertDoesNotExist()
         assertEquals(emptyMap<String, Int>(), shortcuts[1])
+    }
+
+    @Test
+    fun workPageRowIsSavedSeparatelyFromFirstPageWorkRow() {
+        val firstPageRow = mapOf(id("Alfa") to 0)
+        now = outsideWorkHours.withHour(10)
+        show(mapOf(WORK_SHORTCUTS_PAGE to firstPageRow))
+        goTo(WORK_PAGE)
+        rule.onNodeWithTag("shortcuts_${id("Alfa")}").assertDoesNotExist()
+        addFromDrawer("Charlie")
+        assertEquals(mapOf(WORK_SHORTCUTS_PAGE to firstPageRow, WORK_PAGE to mapOf(id("Charlie") to 0)), shortcuts)
+
+        // Næste arbejdsdag er rækken der igen.
+        now = outsideWorkHours
+        rule.waitForIdle()
+        rule.onNodeWithTag("pageDot5").assertDoesNotExist()
+        now = outsideWorkHours.plusDays(1).withHour(10)
+        rule.waitForIdle()
+        goTo(WORK_PAGE)
+        rule.onNodeWithTag("shortcuts_${id("Charlie")}").assertIsDisplayed()
     }
 
     @Test

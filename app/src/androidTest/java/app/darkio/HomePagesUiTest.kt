@@ -29,6 +29,8 @@ import app.darkio.data.Settings
 import app.darkio.data.splitApps
 import app.darkio.home.HomeScreen
 import app.darkio.ui.theme.DarkIOSize
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -36,7 +38,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
-/** F20, F11, F15, F16: fem sider med sideprikker over en fast dock. */
+/** F20, F11, F15, F16: fem sider (den sjette, arbejde, testes i WorkHoursUiTest) med sideprikker over en fast dock. */
 class HomePagesUiTest {
     @get:Rule
     val rule = createComposeRule()
@@ -57,6 +59,8 @@ class HomePagesUiTest {
                 onHintSeen = {}, onLaunch = {}, onSetHidden = { _, _ -> }, onSetFavorites = {},
                 onSetCategory = { _, _ -> }, onAppInfo = {}, onUninstall = {},
                 homeSignal = homeSignal,
+                // Uden for arbejdstid, så der er fem sider.
+                nowProvider = { ZonedDateTime.of(2026, 11, 18, 20, 0, 0, 0, ZoneId.of("Europe/Copenhagen")) },
                 focusOverride = FocusData(
                     screenTimeMillis = 84 * 60 * 1000L,
                     unlockCount = 12,

@@ -34,6 +34,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -82,6 +83,7 @@ import app.darkio.data.HomeCard
 import app.darkio.data.MEDIA_PAGE
 import app.darkio.data.MediaNow
 import app.darkio.data.Settings
+import app.darkio.data.WORK_PAGE
 import app.darkio.data.WORK_SHORTCUTS_PAGE
 import app.darkio.data.dockSlots
 import app.darkio.data.firstFreeSlot
@@ -175,8 +177,12 @@ fun HomeScreen(
     }
     val effectiveBedtimeData = bedtimeDataOverride ?: bedtimeSummary ?: BedtimeSummary()
 
-    val pageLabels = listOf(R.string.page_today, R.string.page_training, R.string.page_build, R.string.page_media, R.string.page_balance).map { stringResource(it) }
-    val pager = rememberPagerState { pageLabels.size }
+    val pageLabels = listOf(R.string.page_today, R.string.page_training, R.string.page_build, R.string.page_media, R.string.page_balance, R.string.page_work).map { stringResource(it) }
+    // Arbejde-siden er sidst og findes kun i arbejdstiden.
+    val pageCount = if (isWorkHours) pageLabels.size else WORK_PAGE
+    val pager = rememberPagerState { pageCount }
+    // Forsvinder siden, mens man står på den, vises side 1. Skal ske før måling, ellers klemmer pageren til sidste side.
+    SideEffect { if (!isWorkHours && pager.currentPage == WORK_PAGE) pager.requestScrollToPage(0) }
     val scope = rememberCoroutineScope()
     // Hjem-knappen (ny MAIN/HOME-intent) vender altid tilbage til side 1.
     var drawerOpen by rememberSaveable { mutableStateOf(false) }
@@ -410,6 +416,23 @@ fun HomeScreen(
                                     hasPermission = focusOverride?.let { { true } },
                                 )
                             }
+                        } else if (p == WORK_PAGE) {
+                            Column(
+                                Modifier
+                                    .align(Alignment.TopCenter)
+                                    .testTag("homeCards")
+                                    .fillMaxWidth()
+                                    .padding(horizontal = DarkIOSpace.S5)
+                                    .padding(top = DarkIOSpace.TopInset),
+                            ) {
+                                if (HomeCard.Calendar in settings.cards) CalendarCard(
+                                    modifier = Modifier.testTag("card_Calendar"),
+                                    isWorkHours = isWorkHours,
+                                    workCalendarIds = settings.workCalendarIds,
+                                    testEvents = calendarTestEvents,
+                                    nowMillis = { now.toInstant().toEpochMilli() },
+                                )
+                            }
                         }
                         // Fast plads over sideprikkerne; på glas, så den kan læses på lyse billeder (N8).
                         // Medier-siden har brug for pladsen nederst (F15) og viser sit eget navn øverst.
@@ -418,7 +441,7 @@ fun HomeScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(DarkIOSpace.S2),
                         ) {
-                            if (p == 0 && isWorkHours && !isBedtime) {
+                            if (p == WORK_PAGE && !isBedtime) {
                                 Box(
                                     modifier = Modifier
                                         .testTag("fyraftenButton")
@@ -526,7 +549,7 @@ fun HomeScreen(
             }
             if (query.isBlank()) {
                 PageDots(
-                    pageLabels,
+                    pageLabels.take(pageCount),
                     pager.currentPage,
                     { scope.launch { pager.animateScrollToPage(it) } },
                     Modifier
