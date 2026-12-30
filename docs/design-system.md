@@ -57,12 +57,12 @@ Andre bevægelser holdes korte: 150–200 ms til skuffen og bundark, ingen fjedr
 
 ## Hjemskærmens sider
 
-Hjemskærmen har fem sider med hver sit fokus: **i dag** (ur, aftale, seneste notifikation), **træning** (dagens pas, ugen, skridt, forbrændt), **byg** (AI-apps: Claude, ChatGPT og Gemini med seneste samtale, sidst brugt og genveje; dagens tip øverst), **medier** („spiller nu“ og dine medie-apps) og **balance** (fokus: skærmtid og oplåsninger).
+Hjemskærmen har fem sider, og i arbejdstiden en sjette, med hver sit fokus: **i dag** (ur, aftale, seneste notifikation), **træning** (dagens pas, ugen, skridt, forbrændt), **byg** (AI-apps: Claude, ChatGPT og Gemini med seneste samtale, sidst brugt og genveje; dagens tip øverst), **medier** („spiller nu“ og dine medie-apps), **balance** (fokus: skærmtid og oplåsninger) og, kun i arbejdstiden, **arbejde** (arbejdsaftale, egne genveje og Fyraften).
 
 - Nederst på alle sider undtagen byg, i samme rækkefølge: sideprikker, en række med 4 genveje der hører til siden, en fast dock med 4 favoritter (`surface-glass`, `radius-xl`-agtigt 24px hjørne) og søgefeltet. På side 3 (byg) skjules genvejsrækken, så der er plads til AI-kortene i tommelfingerzonen.
 - Docken og søgefeltet flytter sig aldrig. Kun genvejsrækken og indholdet over den skifter.
 - Sideprikker: aktiv side er en 20 × 6 pille i `accent`, andre er 6 × 6 i `line-strong`; hver prik har en 44 × 44 trykflade.
-- Højst fem sider. Hver ekstra side er en swipe mere til det, du skal bruge.
+- Højst seks sider, og den sjette kun i arbejdstiden. Hver ekstra side er en swipe mere til det, du skal bruge.
 
 ### 1a · Hjem: i dag i arbejdstid
 
@@ -70,7 +70,8 @@ I arbejdstiden (F23) tilpasses side 1 automatisk:
 - En diskret „arbejdstid“-mærkat/pille (`surface-glass`, `accent`-tekst) vises ved siden af „i dag“-sidemærkaten, læsbar mod enhver baggrund.
 - Genvejsrækken på side 1 skifter til arbejdsrækken (seedet med Outlook, Teams og Slack), mens den personlige række bevares urørt.
 - Kalenderkortet filtrerer og viser udelukkende aftaler fra valgte arbejdskalendere.
-- En „Fyraften“-knap (`surface-glass`, `ink`-tekst, mindst 44 dp trykflade) placeres i tommelfingerzonen over genvejsrækken. Et tryk skifter straks til personlig tilstand og aktiverer Androids „Fyraften“ Forstyr ikke-tilstand.
+- En sjette side „arbejde“ kommer til sidst med sin egen prik: kalenderkortet med arbejdsaftaler øverst og sidens egen række med 4 genveje (starter tom).
+- En „Fyraften“-knap (`surface-glass`, `ink`-tekst, mindst 44 dp trykflade) placeres på arbejde-siden i tommelfingerzonen over genvejsrækken (ikke i Sengetid). Et tryk skifter straks til personlig tilstand, viser side 1 og aktiverer Androids „Fyraften“ Forstyr ikke-tilstand. Er arbejdstiden slut, når man vender tilbage til arbejde-siden, vises også side 1.
 
 ### 1a · Hjem: i dag ved sengetid
 
