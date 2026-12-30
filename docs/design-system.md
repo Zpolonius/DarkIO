@@ -47,7 +47,8 @@ DarkIO bevæger sig kun, når det betyder noget. Skrivemaskine-effekten er signa
 
 - **Hvor:** dagens tip (første gang det vises den dag), teksten i notifikationskortet (titlen, hvis der ingen tekst er; aldrig app-navnet), velkomsten ved første start (`$ darkio --hej_`) og tomme tilstande som "frisk dag_". Aldrig på ting, du skal bruge hurtigt: app-navne, søgeresultater, tal på kortene, knapper eller fejl.
 - **Hvor hurtigt:** 16 ms pr. tegn og højst 1,5 sekund i alt. Længere tekst skrives hurtigere, så den holder sig under 1,5 s.
-- **Markøren:** en `accent`-blok på 7 × 15 dp, der blinker hvert 530 ms, når teksten er skrevet færdig. Højst én blinkende markør pr. skærm.
+- **Markøren:** en `accent`-blok på 7 × 15 dp, der blinker hvert 530 ms, når teksten er skrevet færdig. Højst én blinkende skrivemarkør pr. skærm.
+- **Urets streg:** "_" efter klokkeslættet er ikke en skrivemarkør og tæller ikke med i reglen ovenfor: den viser sekunderne (synlig i lige, skjult i ulige) og flytter ikke tallene. Med "Fjern animationer" står den stille. Godnat-visningens ur har ingen streg.
 - **Spring over:** et tryk viser hele teksten med det samme (på notifikationskortet åbner trykket i stedet notifikationen).
 - **Én gang:** effekten kører kun én gang pr. tekst pr. dag. Kommer du tilbage til hjemskærmen, står teksten der bare.
 - **Reducer animationer:** er Androids "Fjern animationer" slået til, vises teksten med det samme, og markøren står stille.

@@ -345,6 +345,7 @@ fun HomeScreen(
                                         modifier = Modifier.testTag("card_Clock"),
                                         onClick = onOpenClock,
                                         onLongClick = { if (canOpenSettings) settingsOpen = true },
+                                        visible = p == pager.currentPage && !pagesCovered,
                                     )
                                     if (HomeCard.Calendar in settings.cards) CalendarCard(
                                         modifier = Modifier.testTag("card_Calendar"),
