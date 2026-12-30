@@ -20,10 +20,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemGestures
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -56,6 +59,8 @@ import app.darkio.data.AppEntry
 import app.darkio.data.AppIconCache
 import app.darkio.data.Category
 import app.darkio.data.DEFAULT_CATEGORIES
+import app.darkio.data.packageName
+import app.darkio.data.usageOrder
 import app.darkio.ui.onVerticalSwipe
 import app.darkio.ui.theme.DarkIOColors
 import app.darkio.ui.theme.DarkIOShapes
@@ -65,7 +70,7 @@ import app.darkio.ui.theme.DarkIOType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** App-skuffe: 4-kolonners gitter, søgning og kategori-bar, bundforankret. Gitteret scroller i hele sin højde og krymper til indholdet. [onDismiss] kaldes ved swipe ned, [onMenu] ved langt tryk på en app. */
+/** App-skuffe: 4-kolonners gitter, søgning og kategori-bar, bundforankret. Gitteret scroller i hele sin højde og krymper til indholdet. [onDismiss] kaldes ved swipe ned, [onMenu] ved langt tryk på en app. I en kategori ligger de mest brugte efter [usage] (pr. pakkenavn; null = ikke hentet endnu) nederst. */
 @Composable
 fun AppDrawer(
     apps: List<AppEntry>,
@@ -75,7 +80,16 @@ fun AppDrawer(
     modifier: Modifier = Modifier,
     elapsedRealtime: () -> Long = SystemClock::elapsedRealtime,
     categories: List<Category> = DEFAULT_CATEGORIES,
+    usage: Map<String, Long>? = emptyMap(),
 ) {
+    // Svaret fra da skuffen åbnede holdes, så apps ikke flytter sig under fingeren.
+    // En skuffe, som Android genskaber åben, kommer før brugsdata og overtager derfor det første svar.
+    var opened by rememberSaveable { mutableStateOf(false) }
+    val restored = remember { opened }
+    LaunchedEffect(Unit) { opened = true }
+    var heldUsage by remember { mutableStateOf(usage) }
+    if (restored && heldUsage == null && usage != null) heldUsage = usage
+    val openedUsage = heldUsage.orEmpty()
     var query by rememberSaveable { mutableStateOf("") }
     var selectedCategory by rememberSaveable { mutableStateOf(AppCategory.ALL.slug) }
     // En slettet kategori sender skuffen til "alle". En tom liste er ikke indlæst endnu og må ikke nulstille valget.
@@ -84,10 +98,12 @@ fun AppDrawer(
     }
     val selected = categories.firstOrNull { it.id == selectedCategory }
     val selectedName = if (selected != null) categoryName(selected) else stringResource(AppCategory.ALL.labelRes)
-    val filteredApps = remember(apps, selectedCategory) {
+    val filteredApps = remember(apps, selectedCategory, openedUsage) {
         if (selectedCategory == AppCategory.ALL.slug) apps
-        else apps.filter { it.category == selectedCategory }
+        else apps.filter { it.category == selectedCategory }.sortedWith(usageOrder(openedUsage))
     }
+    // En kategori med brugsdata åbner i bunden ved de mest brugte; "alle" og resten beholder deres egen position.
+    val mostUsedLast = selectedCategory != AppCategory.ALL.slug && filteredApps.any { (openedUsage[it.packageName] ?: 0L) > 0L }
     val results = remember(query, apps) { searchApps(apps, query) }
     val swipePx = with(LocalDensity.current) { DarkIOSize.TouchMin.toPx() }
     val latestDismiss by rememberUpdatedState(onDismiss)
@@ -146,8 +162,11 @@ fun AppDrawer(
                     style = DarkIOType.Label.copy(color = DarkIOColors.InkMuted),
                 )
             }
+            val topGridState = rememberLazyGridState()
+            val bottomGridState = remember(selectedCategory, mostUsedLast) { LazyGridState(filteredApps.lastIndex.coerceAtLeast(0)) }
             LazyVerticalGrid(
                 columns = GridCells.Fixed(4),
+                state = if (mostUsedLast) bottomGridState else topGridState,
                 modifier = Modifier.fillMaxWidth().weight(1f, fill = false).nestedScroll(pullToClose).testTag("drawerGrid"),
                 contentPadding = PaddingValues(horizontal = DarkIOSpace.S4, vertical = DarkIOSpace.S4),
                 verticalArrangement = Arrangement.spacedBy(DarkIOSpace.S3),

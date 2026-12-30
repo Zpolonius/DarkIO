@@ -75,12 +75,14 @@ import app.darkio.dashboard.NotificationCard
 import app.darkio.dashboard.PomodoroButton
 import app.darkio.dashboard.StepsCard
 import app.darkio.dashboard.WorkoutCard
+import app.darkio.dashboard.hasUsageStatsPermission
 import app.darkio.dashboard.BuildPage
 import app.darkio.dashboard.sharedFocusUsageCache
 import app.darkio.data.AppEntry
 import app.darkio.data.AppLists
 import app.darkio.data.BALANCE_PAGE
 import app.darkio.data.BedtimeSummary
+import app.darkio.data.DailyUsage
 import app.darkio.data.ClockStamp
 import app.darkio.data.HomeCard
 import app.darkio.data.MEDIA_PAGE
@@ -95,6 +97,7 @@ import app.darkio.data.getInterruptionFilter
 import app.darkio.data.isBedtimeMode
 import app.darkio.data.isWorkHours
 import app.darkio.data.openBedtimeSettings
+import app.darkio.data.queryAppUsage
 import app.darkio.data.queryBedtimeSummary
 import app.darkio.data.reorderedSlots
 import java.time.ZonedDateTime
@@ -165,6 +168,7 @@ fun HomeScreen(
     onRenameCategory: (String, String) -> Unit = { _, _ -> },
     onDeleteCategory: (String) -> Unit = {},
     onMoveCategory: (id: String, up: Boolean) -> Unit = { _, _ -> },
+    dailyUsage: DailyUsage? = null,
 ) {
     val context = LocalContext.current
     var resumeTick by remember { mutableIntStateOf(0) }
@@ -176,6 +180,12 @@ fun HomeScreen(
         sharedFocusUsageCache.invalidateToday()
     }
     val now = remember(nowProvider, resumeTick) { nowProvider() }
+    // Brugsdata til skuffens kategorier hentes, når hjem vises, så skuffen aldrig venter på dem.
+    val usageSource = remember(context, dailyUsage) {
+        dailyUsage ?: DailyUsage({ hasUsageStatsPermission(context) }, { queryAppUsage(context, it) })
+    }
+    var appUsage by remember { mutableStateOf<Map<String, Long>?>(null) }
+    LaunchedEffect(resumeTick) { appUsage = usageSource.load(nowProvider()) }
     val isWorkHours = remember(settings, now) { isWorkHours(settings, now) }
     val actualFilterProvider = remember(interruptionFilterProvider, context) {
         interruptionFilterProvider ?: { getInterruptionFilter(context) }
@@ -667,6 +677,7 @@ fun HomeScreen(
                 modifier = Modifier.statusBarsPadding().imePadding().heightIn(max = maxHeight * DarkIOSize.DrawerMaxFraction),
                 elapsedRealtime = elapsedRealtime,
                 categories = apps.categories,
+                usage = appUsage,
             )
         }
         if (mediaPickerOpen || timerPickerOpen) {
@@ -678,6 +689,7 @@ fun HomeScreen(
                 onMenu = {},
                 onDismiss = closePicker,
                 categories = apps.categories,
+                usage = appUsage,
                 modifier = Modifier.align(Alignment.BottomCenter).statusBarsPadding().imePadding().heightIn(max = maxHeight * DarkIOSize.DrawerMaxFraction).testTag(if (timerPickerOpen) "timerPicker" else "mediaPicker"),
             )
         }
