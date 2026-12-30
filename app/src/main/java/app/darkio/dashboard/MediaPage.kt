@@ -127,7 +127,7 @@ private fun MediaPageTop(now: MediaNow?, onLongClick: (() -> Unit)?) {
             onClickLabel = stringResource(R.string.media_open, now.state.appLabel),
             onLongClickLabel = if (onLongClick != null) stringResource(R.string.clock_open_settings) else null,
             onLongClick = onLongClick,
-            onClick = { scope.launch(Dispatchers.IO) { openPlayer(context, now) } },
+            onClick = { now.controller?.let { scope.launch(Dispatchers.IO) { openPlayer(context, it) } } },
         )
     } else {
         Modifier
@@ -157,14 +157,14 @@ private fun MediaPageTop(now: MediaNow?, onLongClick: (() -> Unit)?) {
 }
 
 /** Tryk på kortet (F25): som notifikationskortet, men intet fjernes. */
-private fun openPlayer(context: Context, now: MediaNow) {
+private fun openPlayer(context: Context, controller: MediaController) {
     runCatching {
-        val intent = now.controller?.sessionActivity ?: now.sessionActivity
+        val intent = controller.sessionActivity
         // MediaController oplyser ikke profilen, men intentets ejer gør. Uden intent prøves DarkIOs egen profil
         // (dér hører de aktive sessioner til) før de øvrige.
         val users = intent?.creatorUserHandle?.let { listOf(it) }
             ?: (listOf(Process.myUserHandle()) + context.getSystemService(LauncherApps::class.java).profiles)
-        openFromCard(context, now.packageName, users, intent)
+        openFromCard(context, controller.packageName, users, intent)
     }
 }
 

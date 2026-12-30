@@ -1,7 +1,6 @@
 package app.darkio.data
 
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -19,16 +18,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 
-/**
- * Kortets tilstand og den controller, knapperne styrer (null uden aktiv session).
- * [packageName] er kildeappen; [sessionActivity] bruges kun af tests, ellers spørges controlleren ved tryk.
- */
-data class MediaNow(
-    val state: NowPlaying,
-    val controller: MediaController? = null,
-    val packageName: String = controller?.packageName.orEmpty(),
-    val sessionActivity: PendingIntent? = null,
-)
+/** Kortets tilstand og den controller, kortet og knapperne bruger (null uden aktiv session). */
+data class MediaNow(val state: NowPlaying, val controller: MediaController? = null)
 
 private fun listener(context: Context) = ComponentName(context, MediaListener::class.java)
 
