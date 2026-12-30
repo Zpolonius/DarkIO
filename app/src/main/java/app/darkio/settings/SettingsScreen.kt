@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
@@ -57,6 +58,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.core.content.ContextCompat
 import androidx.health.connect.client.PermissionController
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import app.darkio.R
 import app.darkio.dashboard.CALORIES_PERMISSIONS
 import app.darkio.dashboard.DeviceCalendar
@@ -103,6 +106,7 @@ fun SettingsScreen(
     calendarsOverride: List<DeviceCalendar>? = null,
     scrollToWorkHours: Boolean = false,
     onOpenCategories: () -> Unit = {},
+    hasUsageAccess: (() -> Boolean)? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -226,6 +230,8 @@ fun SettingsScreen(
                 Modifier.testTag("link_reset_all").clickable(role = Role.Button) { confirmingReset = true },
             )
         }
+        Spacer(Modifier.height(DarkIOSpace.S5))
+        DrawerSettings(settings, onChange, hasUsageAccess ?: { hasUsageStatsPermission(context) })
         Spacer(Modifier.height(DarkIOSpace.S5))
         SectionLabel(
             R.string.settings_work_hours_label,
@@ -480,6 +486,92 @@ fun SettingsScreen(
             onDismiss = { confirmingReset = false },
         )
     }
+    }
+}
+
+/** Valgene for "mest brugte" i skuffen (F8). Uden adgang til brugsdata bevares de, men virker først med adgang. */
+@Composable
+private fun DrawerSettings(settings: Settings, onChange: ((Settings) -> Settings) -> Unit, hasAccess: () -> Boolean) {
+    val context = LocalContext.current
+    // Spørges igen, når man kommer tilbage fra systemets indstillinger.
+    var resumeTick by remember { mutableIntStateOf(0) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { resumeTick++ }
+    var access by remember { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(resumeTick) { access = withContext(Dispatchers.IO) { hasAccess() } }
+    SectionLabel(R.string.settings_drawer_label)
+    Group {
+        Choice(R.string.settings_app_sort, listOf(
+            ChoiceOption(R.string.settings_most_used, "sortApps_usage", settings.sortByUsage) { onChange { it.copy(sortByUsage = true) } },
+            ChoiceOption(R.string.settings_alphabetical, "sortApps_alphabetical", !settings.sortByUsage) { onChange { it.copy(sortByUsage = false) } },
+        ))
+        Choice(R.string.settings_category_order, listOf(
+            ChoiceOption(R.string.settings_own_order, "categoryOrder_own", !settings.categoriesByUsage) { onChange { it.copy(categoriesByUsage = false) } },
+            ChoiceOption(R.string.settings_most_used, "categoryOrder_usage", settings.categoriesByUsage) { onChange { it.copy(categoriesByUsage = true) } },
+        ))
+        Row(
+            Modifier
+                .testTag("toggle_mostUsed")
+                .fillMaxWidth()
+                .heightIn(min = DarkIOSize.TouchTarget)
+                .toggleable(settings.showMostUsed, role = Role.Switch) { on -> onChange { it.copy(showMostUsed = on) } }
+                .padding(horizontal = DarkIOSpace.S4, vertical = DarkIOSpace.S2),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BasicText(stringResource(R.string.settings_show_most_used), Modifier.weight(1f), style = DarkIOType.Item.copy(color = DarkIOColors.Ink))
+            Spacer(Modifier.width(DarkIOSpace.S3))
+            Toggle(settings.showMostUsed, "mostUsed")
+        }
+        if (settings.usesUsage) {
+            Choice(R.string.settings_usage_period, listOf(
+                ChoiceOption(R.string.settings_period_week, "usagePeriod_7", settings.usagePeriodDays == 7) { onChange { it.copy(usagePeriodDays = 7) } },
+                ChoiceOption(R.string.settings_period_month, "usagePeriod_30", settings.usagePeriodDays == 30) { onChange { it.copy(usagePeriodDays = 30) } },
+            ))
+        }
+        if (access == false) {
+            BasicText(
+                stringResource(R.string.settings_usage_missing),
+                Modifier.padding(horizontal = DarkIOSpace.S4, vertical = DarkIOSpace.S2).testTag("usageMissing"),
+                style = DarkIOType.Data.copy(color = DarkIOColors.InkMuted),
+            )
+            LinkRow(
+                R.string.card_grant_access,
+                DarkIOColors.Accent,
+                Modifier.testTag("usageGrant").clickable(role = Role.Button) { openUsageAccessSettings(context) },
+            )
+        }
+    }
+}
+
+private class ChoiceOption(val label: Int, val tag: String, val selected: Boolean, val onSelect: () -> Unit)
+
+/** Et navn og under det valgmulighederne side om side, hvoraf én er valgt. TalkBack læser navnet med, for to valg har ens muligheder. */
+@Composable
+private fun Choice(title: Int, options: List<ChoiceOption>) {
+    val name = stringResource(title)
+    Column(Modifier.fillMaxWidth().padding(horizontal = DarkIOSpace.S4, vertical = DarkIOSpace.S2)) {
+        BasicText(name, style = DarkIOType.Item.copy(color = DarkIOColors.Ink))
+        Spacer(Modifier.height(DarkIOSpace.S2))
+        Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(DarkIOSpace.S2)) {
+            options.forEach { option ->
+                val label = stringResource(option.label)
+                Box(
+                    Modifier
+                        .testTag(option.tag)
+                        .weight(1f)
+                        .heightIn(min = DarkIOSize.TouchTarget)
+                        .clip(DarkIOShapes.Md)
+                        .background(if (option.selected) DarkIOColors.Accent else DarkIOColors.Bg)
+                        .selectable(option.selected, role = Role.RadioButton, onClick = option.onSelect)
+                        .semantics { contentDescription = "$name: $label" },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    BasicText(
+                        label,
+                        style = DarkIOType.Button.copy(color = if (option.selected) DarkIOColors.Bg else DarkIOColors.InkMuted),
+                    )
+                }
+            }
+        }
     }
 }
 

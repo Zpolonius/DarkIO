@@ -1,5 +1,7 @@
 package app.darkio
 
+import android.view.WindowManager
+import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
@@ -8,7 +10,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.junit4.StateRestorationTester
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -36,7 +38,7 @@ import org.junit.Test
 
 class UsageSortUiTest {
     @get:Rule
-    val rule = createComposeRule()
+    val rule = createAndroidComposeRule<ComponentActivity>()
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
@@ -57,7 +59,7 @@ class UsageSortUiTest {
         HomeScreen(apps = AppLists(apps, emptyList()), hintSeen = true, onHintSeen = {}, onLaunch = {}, onSetHidden = { _, _ -> }, onSetFavorites = {}, onSetCategory = { _, _ -> }, onAppInfo = {}, onUninstall = {}, dailyUsage = dailyUsage)
     }
 
-    private fun fake(usage: Map<String, Long>) = DailyUsage({ true }, { usage.also { loaded = true } })
+    private fun fake(usage: Map<String, Long>) = DailyUsage({ true }, { _, _ -> usage.also { loaded = true } })
 
     private fun awaitUsage() {
         rule.waitUntil(5000) { loaded }
@@ -111,7 +113,7 @@ class UsageSortUiTest {
     fun withoutAccessCategoryIsAlphabeticalAndNothingIsQueried() {
         var queried = false
         var checked = false
-        show(dailyUsage = DailyUsage({ checked = true; false }, { queried = true; usage }))
+        show(dailyUsage = DailyUsage({ checked = true; false }, { _, _ -> queried = true; usage }))
         rule.waitUntil(5000) { checked }
         openDrawer()
         select(R.string.category_social)
@@ -122,7 +124,7 @@ class UsageSortUiTest {
     @Test
     fun orderIsKeptWhileTheDrawerIsOpenAndAppliedNextTime() {
         val release = CountDownLatch(1)
-        show(dailyUsage = DailyUsage({ true }, { release.await(10, TimeUnit.SECONDS); usage.also { loaded = true } }))
+        show(dailyUsage = DailyUsage({ true }, { _, _ -> release.await(10, TimeUnit.SECONDS); usage.also { loaded = true } }))
         openDrawer()
         select(R.string.category_social)
         assertEquals(alphabetical, order())
@@ -159,6 +161,8 @@ class UsageSortUiTest {
 
     @Test
     fun clearedSearchShowsAllFromTheTop() {
+        // Som MainActivity: ellers panorerer systemet vinduet, når tastaturet når at åbne, og toppen af listen ryger ud af skærmen.
+        rule.runOnUiThread { rule.activity.window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING) }
         show((1..60).map { app("App %02d".format(it)) })
         awaitUsage()
         openDrawer()
