@@ -57,7 +57,7 @@ Andre bevægelser holdes korte: 150–200 ms til skuffen og bundark, ingen fjedr
 
 ## Hjemskærmens sider
 
-Hjemskærmen har fem sider, og i arbejdstiden en sjette, med hver sit fokus: **i dag** (ur, aftale, seneste notifikation), **træning** (dagens pas, ugen, skridt, forbrændt), **byg** (AI-apps: Claude, ChatGPT og Gemini med seneste samtale, sidst brugt og genveje; dagens tip øverst), **medier** („spiller nu“ og dine medie-apps), **balance** (fokus: skærmtid og oplåsninger) og, kun i arbejdstiden, **arbejde** (arbejdsaftale, egne genveje og Fyraften).
+Hjemskærmen har fem sider, og i arbejdstiden en sjette, med hver sit fokus: **i dag** (ur, aftale, seneste notifikation), **træning** (dagens pas, ugen, skridt, forbrændt), **byg** (AI-apps: Claude, ChatGPT og Gemini med seneste samtale, sidst brugt og genveje; dagens tip øverst), **medier** („spiller nu“ og dine medie-apps), **balance** (fokus: skærmtid og oplåsninger) og, kun i arbejdstiden, **arbejde** (arbejdsaftale, egne genveje og Fyraften). Medier-siden viser ikke sit navn øverst (kun prikkens TalkBack-label); tryk på „spiller nu“-kortet åbner afspilleren.
 
 - Nederst på alle sider undtagen byg, i samme rækkefølge: sideprikker, en række med 4 genveje der hører til siden, en fast dock med 4 favoritter (`surface-glass`, `radius-xl`-agtigt 24px hjørne) og søgefeltet. På side 3 (byg) skjules genvejsrækken, så der er plads til AI-kortene i tommelfingerzonen.
 - Docken og søgefeltet flytter sig aldrig. Kun genvejsrækken og indholdet over den skifter.
