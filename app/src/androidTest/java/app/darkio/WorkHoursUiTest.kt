@@ -119,6 +119,13 @@ class WorkHoursUiTest {
         rule.onNodeWithContentDescription("PersonalApp").assertDoesNotExist()
         rule.onNodeWithText("Work Meeting").assertExists()
         rule.onNodeWithText("Dentist").assertDoesNotExist()
+        // Balance-siden har ingen arbejdsting: mærkat, Fyraften og arbejdsrækken hører til side 1.
+        rule.onNodeWithTag("pageDot4").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("page4").assertExists()
+        rule.onNodeWithTag("workHoursBadge").assertDoesNotExist()
+        rule.onNodeWithTag("fyraftenButton").assertDoesNotExist()
+        rule.onNodeWithContentDescription("WorkApp").assertDoesNotExist()
     }
 
     @Test

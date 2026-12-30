@@ -91,6 +91,15 @@ class SearchUiTest {
     }
 
     @Test
+    fun balancePageClickablesBelowMiddle() {
+        show()
+        rule.onNodeWithTag("pageDot4").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("focusCard").assertIsDisplayed()
+        assertClickablesBelowMiddle()
+    }
+
+    @Test
     fun enterActionOpensFirstHit() {
         show()
         rule.onNodeWithTag("searchField").performTextInput("App 00")

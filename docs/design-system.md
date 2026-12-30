@@ -57,12 +57,12 @@ Andre bevægelser holdes korte: 150–200 ms til skuffen og bundark, ingen fjedr
 
 ## Hjemskærmens sider
 
-Hjemskærmen har tre sider med hver sit fokus: **i dag** (ur, aftale, fokus, seneste notifikation), **træning** (dagens pas, ugen, skridt, forbrændt) og **byg** (AI-apps: Claude, ChatGPT og Gemini med seneste samtale, sidst brugt og genveje; dagens tip øverst).
+Hjemskærmen har fem sider med hver sit fokus: **i dag** (ur, aftale, seneste notifikation), **træning** (dagens pas, ugen, skridt, forbrændt), **byg** (AI-apps: Claude, ChatGPT og Gemini med seneste samtale, sidst brugt og genveje; dagens tip øverst), **medier** („spiller nu“ og dine medie-apps) og **balance** (fokus: skærmtid og oplåsninger).
 
-- Nederst på side 1 og 2, i samme rækkefølge: sideprikker, en række med 4 genveje der hører til siden, en fast dock med 4 favoritter (`surface-glass`, `radius-xl`-agtigt 24px hjørne) og søgefeltet. På side 3 (byg) skjules genvejsrækken, så der er plads til AI-kortene i tommelfingerzonen.
+- Nederst på alle sider undtagen byg, i samme rækkefølge: sideprikker, en række med 4 genveje der hører til siden, en fast dock med 4 favoritter (`surface-glass`, `radius-xl`-agtigt 24px hjørne) og søgefeltet. På side 3 (byg) skjules genvejsrækken, så der er plads til AI-kortene i tommelfingerzonen.
 - Docken og søgefeltet flytter sig aldrig. Kun genvejsrækken og indholdet over den skifter.
 - Sideprikker: aktiv side er en 20 × 6 pille i `accent`, andre er 6 × 6 i `line-strong`; hver prik har en 44 × 44 trykflade.
-- Højst tre sider. En fjerde side er en swipe mere til det, du skal bruge.
+- Højst fem sider. Hver ekstra side er en swipe mere til det, du skal bruge.
 
 ### 1a · Hjem: i dag i arbejdstid
 

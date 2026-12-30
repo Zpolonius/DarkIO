@@ -31,7 +31,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
@@ -120,6 +119,17 @@ class SettingsUiTest {
 
     private fun cardTag(c: HomeCard) = if (c == HomeCard.Focus) "focusCard" else "card_${c.name}"
 
+    // Fokus ligger på balance-siden (5), træningskortene på side 2, resten på side 1.
+    private fun goToPageOf(c: HomeCard) {
+        val page = when (c) {
+            HomeCard.Focus -> 4
+            HomeCard.Workout, HomeCard.Steps, HomeCard.Calories -> 1
+            else -> 0
+        }
+        rule.onNodeWithTag("pageDot$page").performClick()
+        rule.waitForIdle()
+    }
+
     private fun pixel(tag: String, xFraction: Float): Int {
         val img = rule.onNodeWithTag(tag, useUnmergedTree = true).captureToImage()
         val px = IntArray(img.width * img.height)
@@ -132,6 +142,7 @@ class SettingsUiTest {
         show()
         rule.onNodeWithTag("homePager").performTouchInput { click(Offset(10.dp.toPx(), height / 2f)) }
         rule.onNodeWithText(title).assertDoesNotExist()
+        goToPageOf(HomeCard.Focus)
         rule.onNodeWithTag("focusCard").performTouchInput { longClick() }
         rule.onNodeWithText(title).assertDoesNotExist()
         longPressMargin()
@@ -152,7 +163,8 @@ class SettingsUiTest {
     @Test
     fun existingInstallWithNoSavedSettingsShowsAllCardsAndLimeAccent() {
         show()
-        listOf(HomeCard.Clock, HomeCard.Calendar, HomeCard.Focus, HomeCard.Tip).forEach {
+        listOf(HomeCard.Clock, HomeCard.Calendar, HomeCard.Tip, HomeCard.Focus).forEach {
+            goToPageOf(it)
             rule.onNodeWithTag(cardTag(it)).assertIsDisplayed()
         }
         assertEquals(DarkIOColors.AccentLime, DarkIOColors.Accent)
@@ -166,7 +178,7 @@ class SettingsUiTest {
     fun everyCardToggleHidesAndShowsItsCard() {
         show()
         HomeCard.entries.forEach { card ->
-            if (card == HomeCard.Workout) rule.onNodeWithTag("homePager").performTouchInput { swipeLeft() }
+            goToPageOf(card)
             rule.onNodeWithTag(cardTag(card)).assertIsDisplayed()
             longPressMargin()
             rule.onNodeWithTag("toggle_${card.name}").performClick()
