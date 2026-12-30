@@ -74,8 +74,8 @@
     <string name="card_calendar_sub">Næste aftale. Kræver adgang til kalenderen.</string>
     <string name="card_focus">Fokus</string>
     <string name="card_focus_sub">Skærmtid og oplåsninger. Kræver adgang til brugsdata.</string>
-    <string name="card_tip">Dagens tip</string>
-    <string name="card_tip_sub">Et tip til din næste prompt</string>
+    <string name="card_tip">Seneste notifikation</string>
+    <string name="card_tip_sub">Kræver adgang til notifikationer</string>
     <string name="card_workout">Træning</string>
     <string name="card_workout_sub">Dagens pas og ugen</string>
     <string name="card_steps">Skridt</string>
@@ -154,14 +154,6 @@
     <string name="tip_copied">kopieret til udklipsholder</string>
     <string name="tip_copy">kopiér dagens tip</string>
     <string name="tip_today_label">// dagens tip</string>
-    <string name="tip_notification_label">// seneste notifikation</string>
-    <string name="tip_switch_to_notification">notifikation</string>
-    <string name="tip_switch_to_tip">tip</string>
-    <string name="tip_notification_empty">// ingen aktive notifikationer_</string>
-    <string name="tip_mode_to_notification_desc">Skift til seneste notifikation</string>
-    <string name="tip_mode_to_tip_desc">Skift til dagens tip</string>
-    <string name="tip_notification_grant_desc">Giv adgang til notifikationer</string>
-    <string name="ai_today_label">// ai i dag</string>
     <string name="ai_grant_access">giv adgang til brugsdata</string>
     <string name="ai_no_conversations">deler ingen samtaler</string>
     <string name="ai_empty">// ingen ai-apps fundet_</string>

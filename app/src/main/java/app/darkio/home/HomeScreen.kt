@@ -67,8 +67,8 @@ import app.darkio.dashboard.ClockCard
 import app.darkio.dashboard.DeviceCalendar
 import app.darkio.dashboard.FocusCard
 import app.darkio.dashboard.MediaPage
+import app.darkio.dashboard.NotificationCard
 import app.darkio.dashboard.StepsCard
-import app.darkio.dashboard.TipCard
 import app.darkio.dashboard.WorkoutCard
 import app.darkio.dashboard.BuildPage
 import app.darkio.dashboard.sharedFocusUsageCache
@@ -265,6 +265,8 @@ fun HomeScreen(
         )
         return
     }
+    // Skuffe, medie-vælger og søgning ligger over siderne, så de ikke kan ses.
+    val pagesCovered = drawerOpen || mediaPickerOpen || query.isNotBlank()
     val canOpenSettings = !drawerOpen && !mediaPickerOpen && query.isEmpty() && menuApp == null
     val swipePx = with(LocalDensity.current) { DarkIOSize.TouchMin.toPx() }
     val motion = tween<IntOffset>(DarkIOMotion.DrawerMs)
@@ -300,7 +302,7 @@ fun HomeScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .testTag("homePager")
-                    .then(if (drawerOpen || mediaPickerOpen || query.isNotBlank()) Modifier.clearAndSetSemantics {} else Modifier),
+                    .then(if (pagesCovered) Modifier.clearAndSetSemantics {} else Modifier),
             ) { p ->
                 val effectivePage = if (p == 0 && isWorkHours) WORK_SHORTCUTS_PAGE else p
                 val slots = apps.shortcutSlots[effectivePage].orEmpty()
@@ -343,7 +345,7 @@ fun HomeScreen(
                                         nowMillis = { now.toInstant().toEpochMilli() },
                                     )
                                     if (HomeCard.Focus in settings.cards) FocusCard()
-                                    if (HomeCard.Tip in settings.cards) TipCard(Modifier.testTag("card_Tip"))
+                                    if (HomeCard.Tip in settings.cards) NotificationCard(Modifier.testTag("card_Tip"), visible = p == pager.currentPage && !pagesCovered)
                                 }
                             }
                         } else if (p == 1) {
@@ -380,6 +382,7 @@ fun HomeScreen(
                             BuildPage(
                                 apps = apps.visible,
                                 onLaunch = onLaunch,
+                                visible = p == pager.currentPage && !pagesCovered,
                             )
                         } else if (p == MEDIA_PAGE) {
                             MediaPage(

@@ -45,7 +45,7 @@ Kun ét tema: mørkt. Alle tekstpar er målt:
 
 DarkIO bevæger sig kun, når det betyder noget. Skrivemaskine-effekten er signaturen og bruges sparsomt:
 
-- **Hvor:** dagens tip (første gang hjemskærmen vises den dag), velkomsten ved første start (`$ darkio --hej_`) og tomme tilstande som "frisk dag_". Aldrig på ting, du skal bruge hurtigt: app-navne, søgeresultater, tal på kortene, knapper eller fejl.
+- **Hvor:** dagens tip (første gang det vises den dag), teksten i notifikationskortet (titlen, hvis der ingen tekst er; aldrig app-navnet), velkomsten ved første start (`$ darkio --hej_`) og tomme tilstande som "frisk dag_". Aldrig på ting, du skal bruge hurtigt: app-navne, søgeresultater, tal på kortene, knapper eller fejl.
 - **Hvor hurtigt:** 16 ms pr. tegn og højst 1,5 sekund i alt. Længere tekst skrives hurtigere, så den holder sig under 1,5 s.
 - **Markøren:** en `accent`-blok på 7 × 15 dp, der blinker hvert 530 ms, når teksten er skrevet færdig. Højst én blinkende markør pr. skærm.
 - **Spring over:** et tryk viser hele teksten med det samme.
@@ -57,7 +57,7 @@ Andre bevægelser holdes korte: 150–200 ms til skuffen og bundark, ingen fjedr
 
 ## Hjemskærmens sider
 
-Hjemskærmen har tre sider med hver sit fokus: **i dag** (ur, aftale, fokus, tip), **træning** (dagens pas, ugen, skridt, forbrændt) og **byg** (AI-apps: Claude, ChatGPT og Gemini med seneste samtale, sidst brugt og genveje; ai i dag og dagens tip øverst).
+Hjemskærmen har tre sider med hver sit fokus: **i dag** (ur, aftale, fokus, seneste notifikation), **træning** (dagens pas, ugen, skridt, forbrændt) og **byg** (AI-apps: Claude, ChatGPT og Gemini med seneste samtale, sidst brugt og genveje; dagens tip øverst).
 
 - Nederst på side 1 og 2, i samme rækkefølge: sideprikker, en række med 4 genveje der hører til siden, en fast dock med 4 favoritter (`surface-glass`, `radius-xl`-agtigt 24px hjørne) og søgefeltet. På side 3 (byg) skjules genvejsrækken, så der er plads til AI-kortene i tommelfingerzonen.
 - Docken og søgefeltet flytter sig aldrig. Kun genvejsrækken og indholdet over den skifter.
@@ -77,7 +77,7 @@ I arbejdstiden (F23) tilpasses side 1 automatisk:
 Når Forstyr ikke er aktivt inden for sengetids-tidsrummet (F24, standard 18:00–10:00), skifter side 1 automatisk til godnat-visning:
 - Et stort dæmpet ur (`ink-soft` med skygge) og dato danner toppen af siden.
 - Dagens opfølgning og morgendagens overblik samles på `surface-glass`: næste vækkeur (eller „intet vækkeur“), første aftale i morgen (eller „fri i morgen_“), dagens skridt og om træningen er gennemført.
-- Ingen tip (`TipCard`), ingen arbejdstid-mærkat eller Fyraften-knap, og ingen skrivemaskine-effekt (alt vises direkte).
+- Ingen notifikationskort (`NotificationCard`), ingen arbejdstid-mærkat eller Fyraften-knap, og ingen skrivemaskine-effekt (alt vises direkte).
 - Genvejsrækken skjules for ro og enkelhed (som på side 3), mens dock og søgefelt forbliver faste i bunden.
 - En „Sengetid-indstillinger“-knap (`surface-glass`, `ink`-tekst, mindst 44 dp trykflade) placeres i tommelfingerzonen og åbner systemets sengetid- eller Forstyr ikke-indstillinger.
 
@@ -112,7 +112,7 @@ Hjemskærmen viser brugerens egen baggrund, fx et familiebillede. Android tegner
 | Komponent | Bruges til |
 | --- | --- |
 | IconTile | App-ikon med navn i gitter, favoritter og lister |
-| DashboardCard | Kalender-, trænings-, fokus-, skridt-, forbrændt- og tip-kort |
+| DashboardCard | Kalender-, trænings-, fokus-, skridt-, forbrændt-, tip- og notifikationskort |
 | SearchField | `>`-søgefeltet nederst på hjem, i skuffe og i søgning |
 | CategoryBar | Bundbaren med 7 kategori-ikoner i skuffen |
 | Toggle | Tænd/sluk i indstillinger |

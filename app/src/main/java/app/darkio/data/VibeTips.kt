@@ -6,22 +6,13 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import java.time.LocalDate
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
 
 private val VIBE_TIP_DATE = stringPreferencesKey("vibe_tip_date")
 private val VIBE_TIP_INDEX = stringPreferencesKey("vibe_tip_index")
 private val VIBE_TIP_USED = stringPreferencesKey("vibe_tip_used")
 private val VIBE_TIP_HISTORY = stringPreferencesKey("vibe_tip_history")
+/** Tidligere visningsvalg i tip-kortet; nøglen beholdes kun, så den kan fjernes. */
 private val TIP_SHOW_NOTIFICATION = booleanPreferencesKey("tip_show_notification")
-
-/** Brugerens valgte visning i TipCard (kun tilstandspræference; notifikationsindhold gemmes aldrig). */
-fun DataStore<Preferences>.tipShowNotification(): Flow<Boolean> =
-    data.map { it[TIP_SHOW_NOTIFICATION] == true }
-
-suspend fun DataStore<Preferences>.setTipShowNotification(enabled: Boolean) {
-    edit { it[TIP_SHOW_NOTIFICATION] = enabled }
-}
 
 data class VibeTipsData(
     val todayTip: String,
@@ -113,6 +104,7 @@ suspend fun getOrChooseDailyTip(
 
     var chosenIndex = 0
     dataStore.edit { prefs ->
+        prefs.remove(TIP_SHOW_NOTIFICATION)
         val savedDate = prefs[VIBE_TIP_DATE]
         val savedIndexStr = prefs[VIBE_TIP_INDEX]
         val savedUsedStr = prefs[VIBE_TIP_USED]

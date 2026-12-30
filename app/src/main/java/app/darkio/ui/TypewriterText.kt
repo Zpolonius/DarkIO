@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.Placeholder
@@ -36,6 +37,7 @@ import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -113,6 +115,8 @@ fun TypewriterText(
     key: String = text,
     animationsDisabled: Boolean? = null,
     onTap: (() -> Unit)? = null,
+    visible: Boolean = true,
+    maxLines: Int = Int.MAX_VALUE,
 ) {
     val context = LocalContext.current
     val today = remember(now) { now() }
@@ -124,12 +128,13 @@ fun TypewriterText(
         mutableIntStateOf(if (alreadyPlayed || reduceMotion) text.length else 0)
     }
 
-    LaunchedEffect(key, today, text, reduceMotion) {
+    LaunchedEffect(key, today, text, reduceMotion, visible) {
         if (alreadyPlayed || reduceMotion || text.isEmpty()) {
             displayedChars = text.length
             isTyping = false
             return@LaunchedEffect
         }
+        if (!visible) return@LaunchedEffect // Vent, til teksten kan ses (fx forudbygget naboside).
         val charDelay = calculateTypewriterCharDelay(text.length)
         while (displayedChars < text.length && isTyping) {
             delay(charDelay)
@@ -143,7 +148,7 @@ fun TypewriterText(
         }
     }
 
-    val cursorAlpha = if (!isTyping && !reduceMotion) {
+    val cursorAlpha = if (!isTyping && !reduceMotion && visible) {
         val infiniteTransition = rememberInfiniteTransition(label = "cursorBlink")
         val alpha by infiniteTransition.animateFloat(
             initialValue = 1f,
@@ -205,20 +210,43 @@ fun TypewriterText(
         else -> Modifier
     }
 
-    BasicText(
-        text = buildAnnotatedString {
-            if (prefix.isNotEmpty()) {
-                withStyle(SpanStyle(color = prefixColor)) { append(prefix) }
-            }
-            append(text.take(displayedChars))
-            if (text.isNotEmpty()) {
-                appendInlineContent("cursor", alternateText = "_")
-            }
-        },
-        style = style,
-        inlineContent = inlineContent,
-        modifier = modifier
-            .semantics { contentDescription = fullAccessibleText }
-            .then(tapModifier),
-    )
+    fun annotated(shown: String) = buildAnnotatedString {
+        if (prefix.isNotEmpty()) {
+            withStyle(SpanStyle(color = prefixColor)) { append(prefix) }
+        }
+        append(shown)
+        if (text.isNotEmpty()) {
+            appendInlineContent("cursor", alternateText = "_")
+        }
+    }
+
+    val typed: @Composable () -> Unit = {
+        BasicText(
+            // Skrives der ikke længere, vises altid hele teksten (også hvis den er ændret under samme key).
+            text = annotated(if (isTyping) text.take(displayedChars) else text),
+            style = style,
+            inlineContent = inlineContent,
+            maxLines = maxLines,
+            overflow = if (maxLines == Int.MAX_VALUE) TextOverflow.Clip else TextOverflow.Ellipsis,
+            modifier = modifier
+                .semantics { contentDescription = fullAccessibleText }
+                .then(tapModifier),
+        )
+    }
+    if (maxLines == Int.MAX_VALUE) {
+        typed()
+    } else {
+        // Den usynlige, fulde tekst holder pladsen, så højden står stille, mens der skrives.
+        Box {
+            BasicText(
+                text = annotated(text),
+                style = style,
+                inlineContent = inlineContent,
+                maxLines = maxLines,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.clearAndSetSemantics {}.graphicsLayer { alpha = 0f },
+            )
+            typed()
+        }
+    }
 }

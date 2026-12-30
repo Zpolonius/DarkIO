@@ -7,14 +7,12 @@ import app.darkio.dashboard.FocusUsageEvent
 import app.darkio.dashboard.FocusUsageMemoryCache
 import app.darkio.dashboard.filterAiApps
 import app.darkio.dashboard.findLatestConversation
-import app.darkio.dashboard.formatAiTodayHeader
 import app.darkio.dashboard.formatLastUsed
 import app.darkio.dashboard.formatLastUsedAndToday
 import app.darkio.dashboard.formatScreenTime
 import app.darkio.dashboard.queryAiUsageStatsWithSources
 import app.darkio.dashboard.queryFocusDataWithSource
 import app.darkio.dashboard.selectShortcutButtons
-import app.darkio.dashboard.sumTodayAiUsage
 import app.darkio.data.AppEntry
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -93,26 +91,6 @@ class AiAppsTest {
         assertNull(findLatestConversation(emptyList()))
     }
 
-    // 4. Sum af "ai i dag"
-    @Test
-    fun sumTodayAiUsageCalculatesSumAcrossAllCards() {
-        val claude = AppEntry("com.anthropic.claude/MainActivity#0", "Claude")
-        val chatgpt = AppEntry("com.openai.chatgpt/MainActivity#0", "ChatGPT")
-        val gemini = AppEntry("com.google.android.apps.bard/MainActivity#0", "Gemini")
-
-        val cards = listOf(
-            AiAppCardData(claude, "Chat", emptyList(), 0L, todayUsageMillis = 25 * 60 * 1000L), // 25m
-            AiAppCardData(chatgpt, "Python", emptyList(), 0L, todayUsageMillis = 40 * 60 * 1000L), // 40m
-            AiAppCardData(gemini, null, emptyList(), 0L, todayUsageMillis = 5 * 60 * 1000L), // 5m
-        )
-
-        // 25 + 40 + 5 = 70 min = 4_200_000 ms
-        assertEquals(70 * 60 * 1000L, sumTodayAiUsage(cards))
-
-        // Tom liste
-        assertEquals(0L, sumTodayAiUsage(emptyList()))
-    }
-
     // 5. Formatering af sidst brugt/tid i dag og manglende brugsdata-adgang
     @Test
     fun formattingOfLastUsedAndTodayUsageHandlesAccessAndDates() {
@@ -138,14 +116,6 @@ class AiAppsTest {
             formatDuration = formatDuration,
         )
         assertEquals("giv adgang til brugsdata", noAccess)
-
-        // Overskrift uden adgang
-        val headerNoAccess = formatAiTodayHeader(1800_000L, hasAccess = false, noAccessText = noAccessText, formatDuration = formatDuration)
-        assertEquals("giv adgang til brugsdata", headerNoAccess)
-
-        // Overskrift med adgang
-        val headerWithAccess = formatAiTodayHeader(70 * 60 * 1000L, hasAccess = true, noAccessText = noAccessText, formatDuration = formatDuration)
-        assertEquals("1 t 10 m", headerWithAccess)
 
         // Brugt i dag kl. 14:15, forbrug 25 minutter
         val usedToday = instant(16, 14, 15).toEpochMilli()

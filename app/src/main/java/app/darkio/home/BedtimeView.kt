@@ -35,7 +35,7 @@ import java.time.ZonedDateTime
 /**
  * Godnat-visning til side 1 ("i dag") når sengetid er aktiv (F24).
  * Viser stort dæmpet ur, dato, næste vækkeur, første aftale i morgen, dagens skridt og om træning er gennemført.
- * Ingen TipCard, ingen TypewriterText.
+ * Ingen NotificationCard, ingen TypewriterText.
  */
 @Composable
 fun BedtimeView(
