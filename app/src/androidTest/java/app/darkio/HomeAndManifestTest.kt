@@ -32,6 +32,7 @@ class HomeAndManifestTest {
             setOf(
                 "android.permission.REQUEST_DELETE_PACKAGES",
                 "android.permission.EXPAND_STATUS_BAR",
+                "com.android.alarm.permission.SET_ALARM",
                 "android.permission.READ_CALENDAR",
                 "android.permission.health.READ_STEPS",
                 "android.permission.health.READ_TOTAL_CALORIES_BURNED",

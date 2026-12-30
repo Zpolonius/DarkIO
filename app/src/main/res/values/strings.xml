@@ -282,4 +282,9 @@
     <string name="media_apps_label">Dine medie-apps</string>
     <string name="media_apps_empty">Ingen medie-apps endnu</string>
     <string name="media_add_app">Tilføj medie-app</string>
+    <string name="pomodoro_start">fokus 25 min</string>
+    <string name="pomodoro_start_label">Start fokus i 25 minutter</string>
+    <string name="pomodoro_remaining">%1$d min tilbage</string>
+    <string name="pomodoro_pick_app">vælg timer-app</string>
+    <string name="pomodoro_open_app">åbn %1$s</string>
 </resources>
