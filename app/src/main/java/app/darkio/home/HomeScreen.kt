@@ -405,6 +405,7 @@ fun HomeScreen(
                                 nowOverride = mediaOverride,
                                 onGrantAccess = onGrantMediaAccess,
                                 lowerHalfTop = screenHeight / 2,
+                                onLongClick = { if (canOpenSettings) settingsOpen = true },
                             )
                         } else if (p == BALANCE_PAGE) {
                             Column(
@@ -439,7 +440,7 @@ fun HomeScreen(
                             }
                         }
                         // Fast plads over sideprikkerne; på glas, så den kan læses på lyse billeder (N8).
-                        // Medier-siden har brug for pladsen nederst (F15) og viser sit eget navn øverst.
+                        // Medier-siden har brug for pladsen nederst (F15) og viser intet navn; TalkBack får det fra sideprikken.
                         if (p != MEDIA_PAGE) Column(
                             modifier = Modifier.align(Alignment.BottomCenter),
                             horizontalAlignment = Alignment.CenterHorizontally,

@@ -278,6 +278,7 @@
     <string name="media_play">Afspil</string>
     <string name="media_pause">Pause</string>
     <string name="media_next">Næste</string>
+    <string name="media_open">Åbn %1$s</string>
     <string name="media_apps_label">Dine medie-apps</string>
     <string name="media_apps_empty">Ingen medie-apps endnu</string>
     <string name="media_add_app">Tilføj medie-app</string>

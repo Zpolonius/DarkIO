@@ -1,6 +1,9 @@
 package app.darkio.dashboard
 
+import android.content.Context
+import android.content.pm.LauncherApps
 import android.media.session.MediaController
+import android.os.Process
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -49,6 +52,7 @@ import app.darkio.data.AppEntry
 import app.darkio.data.MediaNow
 import app.darkio.data.NowPlaying
 import app.darkio.data.mediaNowFlow
+import app.darkio.data.openFromCard
 import app.darkio.data.openMediaAccessSettings
 import app.darkio.drawer.AppIcon
 import app.darkio.ui.theme.DarkIOColors
@@ -60,7 +64,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 /**
- * Medier-siden (F25): sidens navn og "Spiller nu" som tekst øverst; medie-apps og afspilningsknapper nederst, under skærmens midte (F15).
+ * Medier-siden (F25): "Spiller nu"-kortet øverst, hvor et tryk åbner afspilleren; medie-apps og afspilningsknapper nederst, under skærmens midte (F15).
  * Siden er komponeret, når den vises eller er nabo til den viste side (pageren forudkomponerer); sessionen læses kun, mens hjem er RESUMED. [nowOverride] og [onGrantAccess] bruges af tests.
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -74,6 +78,7 @@ fun MediaPage(
     nowOverride: MediaNow? = null,
     onGrantAccess: (() -> Unit)? = null,
     lowerHalfTop: Dp = 0.dp,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -91,10 +96,10 @@ fun MediaPage(
         scope.launch(Dispatchers.IO) { controller?.transportControls?.block() }
         Unit
     }
-    // Øverst: sidens navn og "Spiller nu". Nederst: medie-apps og knapper, aldrig højere end [lowerHalfTop] (F15), uanset skærmhøjde.
+    // Øverst: "Spiller nu". Nederst: medie-apps og knapper, aldrig højere end [lowerHalfTop] (F15), uanset skærmhøjde.
     val lowerTopPx = with(LocalDensity.current) { lowerHalfTop.roundToPx() }
     Layout(
-        content = { MediaPageTop(now); MediaPageLabel(apps.isEmpty()); MediaPageBottom(apps, now, onLaunch, onMenu, onAdd, onGrantAccess, control) },
+        content = { MediaPageTop(now, onLongClick); MediaPageLabel(apps.isEmpty()); MediaPageBottom(apps, now, onLaunch, onMenu, onAdd, onGrantAccess, control) },
         modifier = modifier.fillMaxSize(),
     ) { measurables, constraints ->
         val loose = Constraints(maxWidth = constraints.maxWidth)
@@ -111,37 +116,55 @@ fun MediaPage(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun MediaPageTop(now: MediaNow?) {
-    Column(
-        Modifier.fillMaxWidth().padding(horizontal = DarkIOSpace.S4).padding(top = DarkIOSpace.TopInset),
-        verticalArrangement = Arrangement.spacedBy(DarkIOSpace.S1),
-    ) {
-        BasicText(
-            stringResource(R.string.page_media),
-            style = DarkIOType.Data.copy(color = DarkIOColors.InkSoft),
-            modifier = Modifier.testTag("page3").clip(DarkIOShapes.Pill).background(DarkIOColors.SurfaceGlass).padding(horizontal = DarkIOSpace.S3, vertical = DarkIOSpace.S1),
+private fun MediaPageTop(now: MediaNow?, onLongClick: (() -> Unit)?) {
+    val context = LocalContext.current.applicationContext
+    val scope = rememberCoroutineScope()
+    val tap = if (now != null && now.state is NowPlaying.Playing) {
+        Modifier.combinedClickable(
+            role = Role.Button,
+            onClickLabel = stringResource(R.string.media_open, now.state.appLabel),
+            onLongClickLabel = if (onLongClick != null) stringResource(R.string.clock_open_settings) else null,
+            onLongClick = onLongClick,
+            onClick = { scope.launch(Dispatchers.IO) { openPlayer(context, now) } },
         )
-        Column(
-            Modifier.fillMaxWidth().testTag("mediaCard").clip(DarkIOShapes.Lg).background(DarkIOColors.SurfaceGlass).border(DarkIOSize.LineStroke, DarkIOColors.Line, DarkIOShapes.Lg).padding(DarkIOSpace.S3),
-        ) {
-            BasicText(stringResource(R.string.media_now_playing), style = DarkIOType.Label.copy(color = DarkIOColors.InkMuted))
-            when (val state = now?.state) {
-                is NowPlaying.Playing -> {
-                    BasicText(state.title, style = DarkIOType.Title.copy(color = DarkIOColors.Ink), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("mediaTitle"))
-                    BasicText(
-                        listOf(state.artist, state.appLabel).filter { it.isNotBlank() }.joinToString(" · "),
-                        style = DarkIOType.Data.copy(color = DarkIOColors.InkSoft),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.testTag("mediaSource"),
-                    )
-                }
-                NowPlaying.Idle -> BasicText(stringResource(R.string.media_idle), style = DarkIOType.Body.copy(color = DarkIOColors.InkSoft), modifier = Modifier.testTag("mediaIdle"))
-                NowPlaying.NoAccess -> BasicText(stringResource(R.string.media_no_access), style = DarkIOType.Body.copy(color = DarkIOColors.InkSoft), modifier = Modifier.testTag("mediaNoAccess"))
-                null -> {}
+    } else {
+        Modifier
+    }
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = DarkIOSpace.S4).padding(top = DarkIOSpace.TopInset)
+            .testTag("mediaCard").heightIn(min = DarkIOSize.TouchMin).clip(DarkIOShapes.Lg).background(DarkIOColors.SurfaceGlass).border(DarkIOSize.LineStroke, DarkIOColors.Line, DarkIOShapes.Lg)
+            .then(tap).padding(DarkIOSpace.S3),
+    ) {
+        BasicText(stringResource(R.string.media_now_playing), style = DarkIOType.Label.copy(color = DarkIOColors.InkMuted))
+        when (val state = now?.state) {
+            is NowPlaying.Playing -> {
+                BasicText(state.title, style = DarkIOType.Title.copy(color = DarkIOColors.Ink), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("mediaTitle"))
+                BasicText(
+                    listOf(state.artist, state.appLabel).filter { it.isNotBlank() }.joinToString(" · "),
+                    style = DarkIOType.Data.copy(color = DarkIOColors.InkSoft),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag("mediaSource"),
+                )
             }
+            NowPlaying.Idle -> BasicText(stringResource(R.string.media_idle), style = DarkIOType.Body.copy(color = DarkIOColors.InkSoft), modifier = Modifier.testTag("mediaIdle"))
+            NowPlaying.NoAccess -> BasicText(stringResource(R.string.media_no_access), style = DarkIOType.Body.copy(color = DarkIOColors.InkSoft), modifier = Modifier.testTag("mediaNoAccess"))
+            null -> {}
         }
+    }
+}
+
+/** Tryk på kortet (F25): som notifikationskortet, men intet fjernes. */
+private fun openPlayer(context: Context, now: MediaNow) {
+    runCatching {
+        val intent = now.controller?.sessionActivity ?: now.sessionActivity
+        // MediaController oplyser ikke profilen, men intentets ejer gør. Uden intent prøves DarkIOs egen profil
+        // (dér hører de aktive sessioner til) før de øvrige.
+        val users = intent?.creatorUserHandle?.let { listOf(it) }
+            ?: (listOf(Process.myUserHandle()) + context.getSystemService(LauncherApps::class.java).profiles)
+        openFromCard(context, now.packageName, users, intent)
     }
 }
 
