@@ -1,22 +1,51 @@
 package app.darkio
 
+import android.util.Log
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.test.platform.app.InstrumentationRegistry
 import app.darkio.dashboard.AiAppCardData
 import app.darkio.dashboard.AiPageData
 import app.darkio.dashboard.AiShortcut
 import app.darkio.dashboard.BuildPage
 import app.darkio.data.AppEntry
+import app.darkio.data.darkIoPrefs
 import app.darkio.data.splitApps
 import app.darkio.home.HomeScreen
+import app.darkio.ui.TypewriterPlayed
+import app.darkio.ui.theme.DarkIOSize
+import app.darkio.ui.theme.DarkIOSpace
+import java.time.LocalDate
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -24,7 +53,7 @@ import org.junit.Test
 
 /**
  * F15, F17, F20: Side 3 ("byg") viser:
- * - Øverst: "ai i dag" (uden ekstra tip-kort)
+ * - Øverst: dagens tip
  * - Nederst: AI-kort for installerede AI-apps (Claude, ChatGPT, Gemini)
  * - Knapper med mindst 44 dp højde og TalkBack-labels som "Ny chat i Claude"
  * - Ingen genvejsrække på side 3
@@ -40,7 +69,7 @@ class BuildPageUiTest {
     private val gemini = AppEntry("com.google.android.apps.bard/MainActivity#0", "Gemini")
 
     @Test
-    fun side3InHomeScreenShowsAiTodayWithoutTipCardOrShortcutsRow() {
+    fun side3InHomeScreenShowsDailyTipWithoutAiTodayOrShortcutsRow() {
         rule.setContent {
             HomeScreen(
                 apps = splitApps(listOf(claude), emptySet()).copy(favoriteSlots = mapOf(claude.id to 0)),
@@ -58,9 +87,12 @@ class BuildPageUiTest {
         rule.onNodeWithTag("pageDot2").performClick()
         rule.waitForIdle()
 
-        rule.onNodeWithTag("aiTodayCard").assertIsDisplayed()
-        rule.onNodeWithTag("buildTipCard").assertDoesNotExist()
-        rule.onNodeWithTag("buildTodayTip", useUnmergedTree = true).assertDoesNotExist()
+        // Tippet hentes asynkront (DataStore på IO), som Compose ikke venter på.
+        rule.waitUntil(10_000) {
+            rule.onAllNodesWithTag("tipTodayText", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        rule.onNodeWithText("// dagens tip").assertIsDisplayed()
+        rule.onNodeWithTag("aiTodayCard").assertDoesNotExist()
 
         // Side 3 har ingen genvejsrække
         // Nabosiderne er forudkomponeret, men skjult for semantikken, så rækken findes ikke her
@@ -79,7 +111,6 @@ class BuildPageUiTest {
                 AiAppCardData(chatgpt, null, emptyList(), 1700000000000L, 10 * 60 * 1000L),
                 AiAppCardData(gemini, "Brainstorm", listOf(g1), 0L, 0L),
             ),
-            totalTodayMillis = 35 * 60 * 1000L,
             hasUsageAccess = true,
         )
 
@@ -131,7 +162,6 @@ class BuildPageUiTest {
             cards = listOf(
                 AiAppCardData(claude, "Seneste chat", listOf(s1, s2), 1700000000000L, 1000L),
             ),
-            totalTodayMillis = 1000L,
             hasUsageAccess = true,
         )
 
@@ -158,6 +188,87 @@ class BuildPageUiTest {
             "Knap højde (${buttonBounds.height.value}) skal være mindst 44 dp",
             buttonBounds.height.value >= 43.9f
         )
+    }
+
+    /**
+     * Tip og tre AI-kort med to genveje hver må aldrig overlappe. HomeScreen kan ikke få genveje udefra, så først måles,
+     * hvor langt ned den lader byg-siden nå (prikker, dock og søgefelt reserveret), og så vises BuildPage i samme højde.
+     */
+    private fun assertTipAboveAiCards(fontScale: Float) {
+        val apps = listOf(claude, chatgpt, gemini)
+        val tips = context.resources.getStringArray(R.array.vibe_tips)
+        val longest = tips.indices.maxBy { tips[it].length }
+        runBlocking {
+            context.darkIoPrefs.edit {
+                it[stringPreferencesKey("vibe_tip_date")] = LocalDate.now().toString()
+                it[stringPreferencesKey("vibe_tip_index")] = longest.toString()
+            }
+        }
+        TypewriterPlayed.resetForTest()
+        val cards = apps.map { app ->
+            val shortcuts = (1..2).map { AiShortcut("${app.label}$it", app.id.substringBefore('/'), "Ny chat", isDynamic = false, rank = it) }
+            AiAppCardData(app, "Seneste chat", shortcuts, 1700000000000L, 1000L)
+        }
+        var pageHeight by mutableStateOf<Dp?>(null)
+        rule.setContent {
+            val density = LocalDensity.current.density
+            CompositionLocalProvider(LocalDensity provides Density(density, fontScale)) {
+                val height = pageHeight
+                if (height == null) {
+                    HomeScreen(
+                        apps = splitApps(apps, emptySet()), hintSeen = true, onHintSeen = {}, onLaunch = {},
+                        onSetHidden = { _, _ -> }, onSetFavorites = {}, onSetCategory = { _, _ -> }, onAppInfo = {}, onUninstall = {},
+                    )
+                } else {
+                    Box(Modifier.fillMaxWidth().height(height)) {
+                        BuildPage(apps = apps, loadData = { AiPageData(cards, hasUsageAccess = true) })
+                    }
+                }
+            }
+        }
+        rule.onNodeWithTag("pageDot2").performClick()
+        rule.waitForIdle()
+        // Under sidste kort ligger kun sidens bundmargen (S6).
+        val homeBottom = rule.onNodeWithTag("aiCard_${gemini.id}").getUnclippedBoundsInRoot().bottom
+        pageHeight = homeBottom + DarkIOSpace.S6
+        rule.waitUntil(10_000) {
+            rule.onAllNodesWithTag("tipTodayText", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() &&
+                rule.onAllNodesWithTag("aiShortcut_Claude1").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        val tip = rule.onNodeWithTag("buildTipCard").getUnclippedBoundsInRoot()
+        val first = rule.onNodeWithTag("aiCard_${claude.id}").getUnclippedBoundsInRoot()
+        val last = rule.onNodeWithTag("aiCard_${gemini.id}").getUnclippedBoundsInRoot()
+        val button = rule.onNodeWithTag("aiShortcut_Claude1").getUnclippedBoundsInRoot()
+        Log.i(
+            "Tip102",
+            "scale=$fontScale page=$pageHeight tip=${tip.top}..${tip.bottom} first=${first.top} last=${last.bottom} button=${button.height}",
+        )
+        assertTrue("tip (${tip.bottom}) må ikke overlappe AI-kortene (${first.top})", tip.bottom <= first.top)
+        assertTrue("knap lavere end 44 dp: ${button.height}", button.height >= DarkIOSize.TouchMin - 0.5.dp)
+        if (fontScale == 1f) {
+            val scroll = rule.onNodeWithTag("aiCards").fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
+            assertEquals("kortene må ikke skulle rulles", 0f, scroll.maxValue())
+            assertTrue("sidste kort er skåret af", last.bottom <= pageHeight!! - DarkIOSpace.S6 + 0.5.dp)
+        }
+    }
+
+    @Test fun tipStaysAboveAiCards() = assertTipAboveAiCards(1f)
+    @Test fun tipStaysAboveAiCardsWithLargeFont() = assertTipAboveAiCards(1.3f)
+    @Test fun tipStaysAboveAiCardsWithLargestFont() = assertTipAboveAiCards(1.5f)
+
+    @Test
+    fun swipeUpOnBuildPageOpensDrawerWhenCardsFit() {
+        rule.setContent {
+            HomeScreen(
+                apps = splitApps(listOf(claude, chatgpt, gemini), emptySet()), hintSeen = true, onHintSeen = {}, onLaunch = {},
+                onSetHidden = { _, _ -> }, onSetFavorites = {}, onSetCategory = { _, _ -> }, onAppInfo = {}, onUninstall = {},
+            )
+        }
+        rule.onNodeWithTag("pageDot2").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("homePager").performTouchInput { swipeUp() }
+        rule.onNodeWithTag("drawerGrid").assertIsDisplayed()
     }
 
     @Test

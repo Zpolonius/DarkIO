@@ -53,7 +53,6 @@ data class AiAppCardData(
  */
 data class AiPageData(
     val cards: List<AiAppCardData>,
-    val totalTodayMillis: Long,
     val hasUsageAccess: Boolean,
 )
 
@@ -83,13 +82,6 @@ fun findLatestConversation(shortcuts: List<AiShortcut>): String? {
  */
 fun selectShortcutButtons(shortcuts: List<AiShortcut>, limit: Int = 2): List<AiShortcut> {
     return shortcuts.sortedBy { it.rank }.take(limit)
-}
-
-/**
- * Summerer dagens forbrug i millisekunder på tværs af de viste AI-kort.
- */
-fun sumTodayAiUsage(cards: List<AiAppCardData>): Long {
-    return cards.sumOf { it.todayUsageMillis }
 }
 
 /**
@@ -136,19 +128,6 @@ fun formatLastUsedAndToday(
     val lastUsedStr = formatLastUsed(lastUsedMillis, nowMillis, zoneId, neverUsedText, yesterdayText, todayFormat)
     val todayStr = formatDuration(todayMillis)
     return "$lastUsedStr · $todayStr"
-}
-
-/**
- * Formaterer overskriften for 'ai i dag'. Ved manglende adgang returneres [noAccessText].
- */
-fun formatAiTodayHeader(
-    totalTodayMillis: Long,
-    hasAccess: Boolean,
-    noAccessText: String,
-    formatDuration: (Long) -> String,
-): String {
-    if (!hasAccess) return noAccessText
-    return formatDuration(totalTodayMillis)
 }
 
 /**
@@ -332,10 +311,8 @@ suspend fun loadAiPageData(
             todayUsageMillis = todayTime,
         )
     }
-    val totalToday = sumTodayAiUsage(cards)
     AiPageData(
         cards = cards,
-        totalTodayMillis = totalToday,
         hasUsageAccess = hasAccess,
     )
 }

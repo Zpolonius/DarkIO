@@ -1,8 +1,5 @@
 package app.darkio
 
-import app.darkio.dashboard.TipCardDisplay
-import app.darkio.dashboard.TipCardMode
-import app.darkio.dashboard.resolveTipCardDisplay
 import app.darkio.data.LatestNotification
 import app.darkio.data.LatestNotificationStore
 import app.darkio.data.NotificationSnapshot
@@ -122,29 +119,6 @@ class LatestNotificationTest {
         assertEquals(item, LatestNotificationStore.latest.value)
         LatestNotificationStore.clear()
         assertNull(LatestNotificationStore.latest.value)
-    }
-
-    @Test
-    fun resolveTipCardDisplayRespectsModeAndAccessFallback() {
-        val tip = "Skriv testen først — koden følger"
-        val notif = LatestNotification("Slack", "Bo", "Deploy grøn", 100L)
-
-        assertEquals(
-            TipCardDisplay.Tip(tip),
-            resolveTipCardDisplay(TipCardMode.Tip, hasNotificationAccess = true, tip = tip, latestNotification = notif),
-        )
-        assertEquals(
-            TipCardDisplay.Tip(tip),
-            resolveTipCardDisplay(TipCardMode.Notification, hasNotificationAccess = false, tip = tip, latestNotification = notif),
-        )
-        assertEquals(
-            TipCardDisplay.Notification(notif),
-            resolveTipCardDisplay(TipCardMode.Notification, hasNotificationAccess = true, tip = tip, latestNotification = notif),
-        )
-        assertEquals(
-            TipCardDisplay.NotificationEmpty,
-            resolveTipCardDisplay(TipCardMode.Notification, hasNotificationAccess = true, tip = tip, latestNotification = null),
-        )
     }
 
     @Test

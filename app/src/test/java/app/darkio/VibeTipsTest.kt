@@ -1,10 +1,11 @@
 package app.darkio
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import app.darkio.data.getDailyAndRecentTips
 import app.darkio.data.getOrChooseDailyTip
-import app.darkio.data.setTipShowNotification
-import app.darkio.data.tipShowNotification
 import java.io.File
 import java.time.LocalDate
 import kotlinx.coroutines.flow.first
@@ -100,12 +101,26 @@ class VibeTipsTest {
     }
 
     @Test
-    fun tipNotificationModePreferenceRoundTrips() = runTest {
-        val store = PreferenceDataStoreFactory.create(scope = backgroundScope) { File(folder.root, "tip_mode.preferences_pb") }
-        assertFalse(store.tipShowNotification().first())
-        store.setTipShowNotification(true)
-        assertTrue(store.tipShowNotification().first())
-        store.setTipShowNotification(false)
-        assertFalse(store.tipShowNotification().first())
+    fun oldNotificationModePreferenceIsRemovedAndTipStillWorks() = runTest {
+        val oldKey = booleanPreferencesKey("tip_show_notification")
+        val other = stringPreferencesKey("noget_andet")
+        for (old in listOf(true, false)) {
+            val store = PreferenceDataStoreFactory.create(scope = backgroundScope) { File(folder.root, "old_$old.preferences_pb") }
+            val today = LocalDate.of(2026, 12, 7)
+            val first = getOrChooseDailyTip(store, sampleTips, today)
+            val history = stringPreferencesKey("vibe_tip_history")
+            store.edit {
+                it[oldKey] = old
+                it[other] = "behold"
+                it[history] = "1,2"
+            }
+            val before = store.data.first().asMap().filterKeys { it.name != oldKey.name }
+
+            assertEquals(first, getOrChooseDailyTip(store, sampleTips, today))
+
+            val after = store.data.first()
+            assertFalse(oldKey in after)
+            assertEquals(before, after.asMap())
+        }
     }
 }

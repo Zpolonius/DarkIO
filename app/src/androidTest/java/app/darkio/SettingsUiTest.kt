@@ -39,6 +39,8 @@ import app.darkio.dashboard.StepsCard
 import app.darkio.data.AccentChoice
 import app.darkio.data.AppEntry
 import app.darkio.data.HomeCard
+import app.darkio.data.LatestNotification
+import app.darkio.data.LatestNotificationStore
 import app.darkio.data.Settings
 import app.darkio.data.splitApps
 import app.darkio.home.HomeScreen
@@ -61,6 +63,11 @@ class SettingsUiTest {
 
     // dashboardCardCache er delt i processen: et kort fra en tidligere test må ikke tegnes først (forældet mål/kilde).
     @Before fun clearCardCache() = dashboardCardCache.clear()
+
+    // Notifikationskortet (HomeCard.Tip) tegnes kun, når der er en notifikation.
+    @Before fun seedNotification() = LatestNotificationStore.update(LatestNotification("Signal", "Bo", "Hej", 1L))
+
+    @After fun clearNotification() = LatestNotificationStore.clear()
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val title = context.getString(R.string.settings_title)

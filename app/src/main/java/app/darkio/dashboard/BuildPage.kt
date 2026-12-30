@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -49,7 +51,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Side 3 ("byg"): Side for AI-apps (Claude, ChatGPT, Gemini).
- * Øverst: "ai i dag".
+ * Øverst: dagens tip.
  * Nederst: AI-kort for installerede AI-apps i fast rækkefølge.
  */
 @Composable
@@ -62,6 +64,7 @@ fun BuildPage(
     loadData: (suspend (List<AppEntry>) -> AiPageData)? = null,
     onStartShortcut: ((packageName: String, shortcutId: String) -> Unit)? = null,
     onGrantAccess: (() -> Unit)? = null,
+    visible: Boolean = true,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -88,7 +91,6 @@ fun BuildPage(
     }
 
     val hasAccess = pageData?.hasUsageAccess ?: hasUsageStatsPermission(context)
-    val totalAiToday = pageData?.totalTodayMillis ?: 0L
     val cards = pageData?.cards ?: installedAiApps.map {
         AiAppCardData(it, null, emptyList(), 0L, 0L)
     }
@@ -97,84 +99,59 @@ fun BuildPage(
     val minutesFmt = stringResource(R.string.duration_minutes)
     val formatDuration: (Long) -> String = { ms -> formatScreenTime(ms, hoursMinutesFmt, hoursFmt, minutesFmt) }
 
-    Box(modifier.fillMaxSize()) {
-        // Øverste zone (læsezonen): "ai i dag"
-        Column(
+    // Tippet først og AI-kortene i resten af pladsen, så de aldrig kan overlappe.
+    Column(
+        modifier
+            .fillMaxSize()
+            .padding(horizontal = DarkIOSpace.S5)
+            .padding(top = DarkIOSpace.TopInset, bottom = DarkIOSpace.S6),
+    ) {
+        // Øverste zone (læsezonen): dagens tip
+        TipCard(Modifier.testTag("buildTipCard"), visible = visible)
+
+        // Nederste zone (tommelfingerzonen): AI-apps kort (F15)
+        Box(
             Modifier
-                .align(Alignment.TopCenter)
+                .weight(1f)
                 .fillMaxWidth()
-                .padding(horizontal = DarkIOSpace.S5)
-                .padding(top = DarkIOSpace.TopInset),
-            verticalArrangement = Arrangement.spacedBy(DarkIOSpace.S2),
+                .padding(top = DarkIOSpace.S2),
+            contentAlignment = Alignment.BottomCenter,
         ) {
-            // Kort 1: "ai i dag"
+            // Kun når kortene ikke kan være der (stor skrift), rulles de; ellers går lodrette swipes til hjemskærmen.
+            val scroll = rememberScrollState()
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .clip(DarkIOShapes.Lg)
-                    .background(DarkIOColors.SurfaceGlass)
-                    .border(DarkIOSize.LineWidth, DarkIOColors.Line, DarkIOShapes.Lg)
-                    .padding(DarkIOSpace.S4)
-                    .testTag("aiTodayCard"),
+                    .verticalScroll(scroll, enabled = scroll.maxValue in 1 until Int.MAX_VALUE)
+                    .testTag("aiCards"),
+                verticalArrangement = Arrangement.spacedBy(DarkIOSpace.S2),
             ) {
-                BasicText(
-                    stringResource(R.string.ai_today_label),
-                    style = DarkIOType.Label.copy(color = DarkIOColors.InkMuted),
-                )
-                Spacer(Modifier.height(DarkIOSpace.S1))
-                val todayText = formatAiTodayHeader(
-                    totalTodayMillis = totalAiToday,
-                    hasAccess = hasAccess,
-                    noAccessText = stringResource(R.string.ai_grant_access),
-                    formatDuration = formatDuration,
-                )
-                BasicText(
-                    todayText,
-                    style = if (!hasAccess) DarkIOType.Data.copy(color = DarkIOColors.Accent) else DarkIOType.Metric.copy(color = DarkIOColors.Ink),
-                    modifier = Modifier
-                        .testTag(if (!hasAccess) "aiTodayGrantAccess" else "aiTodayScreenTime")
-                        .let {
-                            if (!hasAccess) it.clickable(role = Role.Button, onClick = actualGrantAccess)
-                            else it
-                        },
-                )
-            }
-        }
-
-        // Nederste zone (tommelfingerzonen): AI-apps kort (F15)
-        Column(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .padding(horizontal = DarkIOSpace.S5)
-                .padding(bottom = DarkIOSpace.S6),
-            verticalArrangement = Arrangement.spacedBy(DarkIOSpace.S2),
-        ) {
-            if (installedAiApps.isEmpty()) {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = DarkIOSpace.S4),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    BasicText(
-                        stringResource(R.string.ai_empty),
-                        style = DarkIOType.Data.copy(color = DarkIOColors.InkMuted),
-                        modifier = Modifier.testTag("aiEmptyState"),
-                    )
-                }
-            } else {
-                for (card in cards) {
-                    AiAppCard(
-                        card = card,
-                        hasUsageAccess = hasAccess,
-                        onLaunch = onLaunch,
-                        onStartShortcut = actualStartShortcut,
-                        onGrantAccess = actualGrantAccess,
-                        nowInstant = nowInstant,
-                        zoneId = zoneId,
-                        formatDuration = formatDuration,
-                    )
+                if (installedAiApps.isEmpty()) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = DarkIOSpace.S4),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        BasicText(
+                            stringResource(R.string.ai_empty),
+                            style = DarkIOType.Data.copy(color = DarkIOColors.InkMuted),
+                            modifier = Modifier.testTag("aiEmptyState"),
+                        )
+                    }
+                } else {
+                    for (card in cards) {
+                        AiAppCard(
+                            card = card,
+                            hasUsageAccess = hasAccess,
+                            onLaunch = onLaunch,
+                            onStartShortcut = actualStartShortcut,
+                            onGrantAccess = actualGrantAccess,
+                            nowInstant = nowInstant,
+                            zoneId = zoneId,
+                            formatDuration = formatDuration,
+                        )
+                    }
                 }
             }
         }
@@ -199,8 +176,8 @@ private fun AiAppCard(
             .clip(DarkIOShapes.Lg)
             .background(DarkIOColors.SurfaceGlass)
             .border(DarkIOSize.LineWidth, DarkIOColors.Line, DarkIOShapes.Lg)
-            .padding(DarkIOSpace.S3)
-            .testTag("aiCard_${app.id}"),
+            .testTag("aiCard_${app.id}")
+            .padding(horizontal = DarkIOSpace.S3, vertical = DarkIOSpace.S2),
     ) {
         Row(
             modifier = Modifier
@@ -254,7 +231,7 @@ private fun AiAppCard(
         }
 
         if (card.shortcuts.isNotEmpty()) {
-            Spacer(Modifier.height(DarkIOSpace.S2))
+            Spacer(Modifier.height(DarkIOSpace.S1))
             Row(
                 modifier = Modifier
                     .fillMaxWidth()

@@ -16,6 +16,8 @@ import app.darkio.dashboard.CalendarEvent
 import app.darkio.data.AppEntry
 import app.darkio.data.BedtimeSummary
 import app.darkio.data.HomeCard
+import app.darkio.data.LatestNotification
+import app.darkio.data.LatestNotificationStore
 import app.darkio.data.Settings
 import app.darkio.data.splitApps
 import app.darkio.home.HomeScreen
@@ -24,6 +26,7 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 
@@ -38,6 +41,8 @@ class BedtimeUiTest {
     val rule = createComposeRule()
 
     private val copenhagenZone = ZoneId.of("Europe/Copenhagen")
+
+    @After fun clearNotification() = LatestNotificationStore.clear()
 
     @Test
     fun testBedtimeViewWithData() {
@@ -67,6 +72,8 @@ class BedtimeUiTest {
         )
 
         var settingsOpened = false
+        // Uden en notifikation ville kortet alligevel mangle; så prøver testen ingenting.
+        LatestNotificationStore.update(LatestNotification("Signal", "Bo", "Hej", 1L))
 
         rule.setContent {
             HomeScreen(
@@ -104,7 +111,7 @@ class BedtimeUiTest {
         rule.onNodeWithText("8.420 skridt").assertExists()
         rule.onNodeWithText("træning gennemført").assertExists()
 
-        // 5. Ingen TipCard, ingen genvejsrække, ingen arbejdstid-badge, ingen Fyraften-knap
+        // 5. Ingen NotificationCard, ingen genvejsrække, ingen arbejdstid-badge, ingen Fyraften-knap
         rule.onNodeWithTag("card_Tip").assertDoesNotExist()
         rule.onNodeWithTag("shortcuts").assertDoesNotExist()
         rule.onNodeWithTag("workHoursBadge").assertDoesNotExist()
