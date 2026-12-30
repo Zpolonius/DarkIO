@@ -18,6 +18,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTopPositionInRootIsEqualTo
@@ -169,10 +170,12 @@ class MediaPageUiTest {
         rule.waitForIdle()
         rule.onNodeWithText("Hvidt støj").assertIsDisplayed()
         rule.onNodeWithText("Podcast Dansk · Spotify").assertIsDisplayed()
-        rule.onNodeWithText(context.getString(R.string.media_pause)).assertIsDisplayed()
+        rule.onNodeWithTag("mediaPrev").assertContentDescriptionEquals(context.getString(R.string.media_previous))
+        rule.onNodeWithTag("mediaPlayPause").assertContentDescriptionEquals(context.getString(R.string.media_pause))
+        rule.onNodeWithTag("mediaNext").assertContentDescriptionEquals(context.getString(R.string.media_next))
         listOf("mediaPrev", "mediaPlayPause", "mediaNext", "mediaAdd").forEach { assertBelowMiddle(it) }
         listOf("mediaPrev", "mediaPlayPause", "mediaNext").forEach {
-            assertTrue("$it skal være mindst 44 dp", rule.onNodeWithTag(it).getUnclippedBoundsInRoot().height >= DarkIOSize.TouchMin)
+            rule.onNodeWithTag(it).assertHeightIsAtLeast(DarkIOSize.TouchTarget).assertWidthIsAtLeast(DarkIOSize.TouchTarget)
         }
     }
 
@@ -182,6 +185,7 @@ class MediaPageUiTest {
         rule.onNodeWithTag("pageDot3").performClick()
         rule.waitForIdle()
 
+        rule.onNodeWithTag("mediaPlayPause").assertContentDescriptionEquals(context.getString(R.string.media_play))
         val card = rule.onNodeWithTag("mediaCard")
         card.assertHeightIsAtLeast(DarkIOSize.TouchMin)
         val config = card.fetchSemanticsNode().config
