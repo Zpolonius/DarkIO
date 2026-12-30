@@ -100,7 +100,8 @@ fun areAnimationsDisabled(context: Context): Boolean = try {
 /**
  * Skrivemaskine-effekt (F19):
  * Tekst skrives frem med 16 ms pr. tegn og højst 1,5 s i alt, med en 7 × 15 dp accent-markør
- * der blinker hvert 530 ms bagefter. Et tryk viser hele teksten straks.
+ * der blinker hvert 530 ms bagefter. Et tryk viser hele teksten straks (ikke med [tapToSkip] = false,
+ * hvor trykket går til fladen omkring teksten).
  * Kører én gang pr. tekst pr. dag. Med "Fjern animationer" vises teksten straks og markøren står stille.
  * Skærmlæseren får hele teksten med det samme.
  */
@@ -117,6 +118,7 @@ fun TypewriterText(
     onTap: (() -> Unit)? = null,
     visible: Boolean = true,
     maxLines: Int = Int.MAX_VALUE,
+    tapToSkip: Boolean = true,
 ) {
     val context = LocalContext.current
     val today = remember(now) { now() }
@@ -193,7 +195,7 @@ fun TypewriterText(
     val fullAccessibleText = prefix + text
 
     val tapModifier = when {
-        isTyping -> Modifier.pointerInput(key, today) {
+        isTyping && tapToSkip -> Modifier.pointerInput(key, today) {
             detectTapGestures {
                 displayedChars = text.length
                 isTyping = false

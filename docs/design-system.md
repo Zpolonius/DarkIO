@@ -48,7 +48,7 @@ DarkIO bevæger sig kun, når det betyder noget. Skrivemaskine-effekten er signa
 - **Hvor:** dagens tip (første gang det vises den dag), teksten i notifikationskortet (titlen, hvis der ingen tekst er; aldrig app-navnet), velkomsten ved første start (`$ darkio --hej_`) og tomme tilstande som "frisk dag_". Aldrig på ting, du skal bruge hurtigt: app-navne, søgeresultater, tal på kortene, knapper eller fejl.
 - **Hvor hurtigt:** 16 ms pr. tegn og højst 1,5 sekund i alt. Længere tekst skrives hurtigere, så den holder sig under 1,5 s.
 - **Markøren:** en `accent`-blok på 7 × 15 dp, der blinker hvert 530 ms, når teksten er skrevet færdig. Højst én blinkende markør pr. skærm.
-- **Spring over:** et tryk viser hele teksten med det samme.
+- **Spring over:** et tryk viser hele teksten med det samme (på notifikationskortet åbner trykket i stedet notifikationen).
 - **Én gang:** effekten kører kun én gang pr. tekst pr. dag. Kommer du tilbage til hjemskærmen, står teksten der bare.
 - **Reducer animationer:** er Androids "Fjern animationer" slået til, vises teksten med det samme, og markøren står stille.
 - **Skærmlæser:** hele teksten læses op med det samme. Effekten er kun visuel.
@@ -62,6 +62,7 @@ Hjemskærmen har fem sider, og i arbejdstiden en sjette, med hver sit fokus: **i
 - Nederst på alle sider undtagen byg, i samme rækkefølge: sideprikker, en række med 4 genveje der hører til siden, en fast dock med 4 favoritter (`surface-glass`, `radius-xl`-agtigt 24px hjørne) og søgefeltet. På side 3 (byg) skjules genvejsrækken, så der er plads til AI-kortene i tommelfingerzonen.
 - Docken og søgefeltet flytter sig aldrig. Kun genvejsrækken og indholdet over den skifter.
 - Sideprikker: aktiv side er en 20 × 6 pille i `accent`, andre er 6 × 6 i `line-strong`; hver prik har en 44 × 44 trykflade.
+- Notifikationskortet på side 1 er én trykflade (som urkortet): et tryk åbner notifikationen som i Androids panel, ellers kildeappen; TalkBack siger „Åbn notifikation fra <app>“. Langt tryk åbner Indstillinger.
 - Højst seks sider, og den sjette kun i arbejdstiden. Hver ekstra side er en swipe mere til det, du skal bruge.
 
 ### 1a · Hjem: i dag i arbejdstid

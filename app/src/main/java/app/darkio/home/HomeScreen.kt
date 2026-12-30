@@ -353,7 +353,11 @@ fun HomeScreen(
                                         testEvents = calendarTestEvents,
                                         nowMillis = { now.toInstant().toEpochMilli() },
                                     )
-                                    if (HomeCard.Tip in settings.cards) NotificationCard(Modifier.testTag("card_Tip"), visible = p == pager.currentPage && !pagesCovered)
+                                    if (HomeCard.Tip in settings.cards) NotificationCard(
+                                        modifier = Modifier.testTag("card_Tip"),
+                                        visible = p == pager.currentPage && !pagesCovered,
+                                        onLongClick = { if (canOpenSettings) settingsOpen = true },
+                                    )
                                 }
                             }
                         } else if (p == 1) {

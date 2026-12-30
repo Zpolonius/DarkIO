@@ -1,20 +1,29 @@
 package app.darkio
 
 import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.view.KeyEvent
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -25,6 +34,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.edit
@@ -35,13 +45,16 @@ import app.darkio.dashboard.TipCard
 import app.darkio.data.AppEntry
 import app.darkio.data.LatestNotification
 import app.darkio.data.LatestNotificationStore
+import app.darkio.data.NotificationTarget
 import app.darkio.data.darkIoPrefs
 import app.darkio.data.getOrChooseDailyTip
 import app.darkio.data.splitApps
 import app.darkio.home.HomeScreen
 import app.darkio.ui.TypewriterPlayed
+import app.darkio.ui.theme.DarkIOSize
 import app.darkio.ui.theme.DarkIOSpace
 import java.time.LocalDate
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -70,7 +83,81 @@ class TipCardUiTest {
     }
 
     @After
-    fun tearDown() = LatestNotificationStore.clear()
+    fun tearDown() {
+        LatestNotificationStore.clear()
+        LatestNotificationStore.canceller = null
+        receiver?.let(context::unregisterReceiver)
+    }
+
+    private var receiver: BroadcastReceiver? = null
+    private val sent = AtomicInteger()
+    private val cancelled = mutableListOf<String>()
+
+    /** En rigtig contentIntent, der tæller sine afsendelser i [sent]; fjernede nøgler samles i [cancelled]. */
+    private fun contentIntent(): PendingIntent {
+        val action = "app.darkio.test.NOTIFICATION_TAP"
+        receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                sent.incrementAndGet()
+            }
+        }.also { context.registerReceiver(it, IntentFilter(action), Context.RECEIVER_NOT_EXPORTED) }
+        LatestNotificationStore.canceller = { synchronized(cancelled) { cancelled += it } }
+        return PendingIntent.getBroadcast(context, 0, Intent(action).setPackage(context.packageName), PendingIntent.FLAG_IMMUTABLE)
+    }
+
+    private fun notification(intent: PendingIntent?, postTime: Long) = LatestNotification(
+        "Signal", "Bo", longText, postTime,
+        NotificationTarget("findes.ikke", "nøgle", contentIntent = intent, autoCancel = true),
+    )
+
+    @Test
+    fun tapOnCardSendsTheNotificationAlsoWhileTyping() {
+        val flow = MutableStateFlow<LatestNotification?>(notification(contentIntent(), 6L))
+        rule.mainClock.autoAdvance = false
+        rule.setContent { NotificationCard(Modifier.testTag("card_Tip"), flow) }
+        rule.mainClock.advanceTimeByFrame()
+
+        // Midt på den tekst, der stadig skrives.
+        rule.onNodeWithTag("tipNotificationText", useUnmergedTree = true).performTouchInput { click() }
+        assertFalse(TypewriterPlayed.hasPlayed("notification:6"))
+        rule.waitUntil(10_000) { sent.get() == 1 && synchronized(cancelled) { cancelled == listOf("nøgle") } }
+
+        rule.mainClock.advanceTimeBy(3_000)
+        rule.onNodeWithTag("tipNotificationApp", useUnmergedTree = true).performTouchInput { click() }
+        rule.waitUntil(10_000) { sent.get() == 2 }
+    }
+
+    @Test
+    fun cancelledIntentForAMissingAppDoesNothing() {
+        val intent = contentIntent().apply { cancel() }
+        val flow = MutableStateFlow<LatestNotification?>(notification(intent, 7L))
+        rule.setContent { NotificationCard(Modifier.testTag("card_Tip"), flow) }
+
+        rule.onNodeWithTag("card_Tip").performClick()
+        rule.waitForIdle()
+        Thread.sleep(500) // Trykket behandles på IO, som Compose ikke venter på.
+        assertEquals(0, sent.get())
+        assertTrue(synchronized(cancelled) { cancelled.isEmpty() })
+        rule.onNodeWithTag("card_Tip").assertIsDisplayed()
+    }
+
+    @Test
+    fun cardIsALabelledButtonAndKeepsItsContentAndLongPress() {
+        var longClicks = 0
+        val flow = MutableStateFlow<LatestNotification?>(LatestNotification("Signal", "Bo", "Ny besked", 8L))
+        rule.setContent { NotificationCard(Modifier.testTag("card_Tip"), flow, onLongClick = { longClicks++ }) }
+
+        val card = rule.onNodeWithTag("card_Tip")
+        card.assertHeightIsAtLeast(DarkIOSize.TouchMin)
+        val config = card.fetchSemanticsNode().config
+        assertEquals(Role.Button, config[SemanticsProperties.Role])
+        assertEquals(context.getString(R.string.notification_open, "Signal"), config[SemanticsActions.OnClick].label)
+        card.assert(hasText("Signal") and hasText("Bo") and hasContentDescription("Ny besked"))
+
+        card.performTouchInput { longClick() }
+        rule.waitForIdle()
+        assertEquals(1, longClicks)
+    }
 
     /** Kortet henter dagens tip asynkront (DataStore på IO), som Compose ikke venter på. */
     private fun awaitTip() = rule.waitUntil(10_000) {
@@ -88,6 +175,21 @@ class TipCardUiTest {
                 interruptionFilterProvider = { NotificationManager.INTERRUPTION_FILTER_ALL },
             )
         }
+    }
+
+    @Test
+    fun swipeAndLongPressOnTheCardStillReachHome() {
+        LatestNotificationStore.update(notification(contentIntent(), 9L))
+        showHome()
+        rule.onNodeWithTag("card_Tip").performTouchInput { swipeLeft() }
+        rule.waitForIdle()
+        rule.onNodeWithTag("page1").assertIsDisplayed()
+        rule.onNodeWithTag("pageDot0").performClick()
+        rule.waitForIdle()
+
+        rule.onNodeWithTag("card_Tip").performTouchInput { longClick() }
+        rule.onNodeWithText(context.getString(R.string.settings_title)).assertIsDisplayed()
+        assertEquals(0, sent.get())
     }
 
     @Test

@@ -3,7 +3,9 @@ package app.darkio
 import app.darkio.data.LatestNotification
 import app.darkio.data.LatestNotificationStore
 import app.darkio.data.NotificationSnapshot
+import app.darkio.data.NotificationTarget
 import app.darkio.data.extractLatestNotification
+import app.darkio.data.performNotificationTap
 import app.darkio.data.resolveNotificationText
 import app.darkio.data.selectLatestNotification
 import org.junit.After
@@ -41,6 +43,44 @@ class LatestNotificationTest {
             ),
             result,
         )
+    }
+
+    @Test
+    fun keepsTheTapTargetOfTheNotification() {
+        val target = NotificationTarget("com.slack", "0|com.slack|1", autoCancel = true)
+        val snapshot = NotificationSnapshot("com.slack", "Slack", "Anna", "Hej", 1L, false, false, target = target)
+
+        assertEquals(target, extractLatestNotification(snapshot)?.target)
+    }
+
+    /** Kører et tryk og returnerer, hvad der skete, i rækkefølge. [sent] = null betyder ingen contentIntent. */
+    private fun tap(sent: Boolean?, autoCancel: Boolean = false, appExists: Boolean = true): List<String> {
+        val calls = mutableListOf<String>()
+        performNotificationTap(
+            send = sent?.let { ok -> { calls += "send"; ok } },
+            autoCancel = autoCancel,
+            cancel = { calls += "cancel" },
+            findApp = { if (appExists) ({ calls += "open"; Unit }) else null },
+        )
+        return calls
+    }
+
+    @Test
+    fun tapSendsTheContentIntentAndOnlyRemovesAutoCancelNotifications() {
+        assertEquals(listOf("send"), tap(sent = true))
+        assertEquals(listOf("send", "cancel"), tap(sent = true, autoCancel = true))
+    }
+
+    @Test
+    fun tapOpensTheAppWhenThereIsNoContentIntentOrItIsCancelled() {
+        assertEquals(listOf("open"), tap(sent = null, autoCancel = true))
+        assertEquals(listOf("send", "open"), tap(sent = false, autoCancel = true))
+    }
+
+    @Test
+    fun tapDoesNothingWhenTheAppIsGoneToo() {
+        assertEquals(emptyList<String>(), tap(sent = null, appExists = false))
+        assertEquals(listOf("send"), tap(sent = false, appExists = false))
     }
 
     @Test
