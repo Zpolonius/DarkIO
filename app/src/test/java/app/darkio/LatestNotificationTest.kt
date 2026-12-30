@@ -5,7 +5,7 @@ import app.darkio.data.LatestNotificationStore
 import app.darkio.data.NotificationSnapshot
 import app.darkio.data.NotificationTarget
 import app.darkio.data.extractLatestNotification
-import app.darkio.data.performNotificationTap
+import app.darkio.data.performCardTap
 import app.darkio.data.resolveNotificationText
 import app.darkio.data.selectLatestNotification
 import org.junit.After
@@ -56,7 +56,7 @@ class LatestNotificationTest {
     /** Kører et tryk og returnerer, hvad der skete, i rækkefølge. [sent] = null betyder ingen contentIntent. */
     private fun tap(sent: Boolean?, autoCancel: Boolean = false, appExists: Boolean = true): List<String> {
         val calls = mutableListOf<String>()
-        performNotificationTap(
+        performCardTap(
             send = sent?.let { ok -> { calls += "send"; ok } },
             autoCancel = autoCancel,
             cancel = { calls += "cancel" },
@@ -81,6 +81,23 @@ class LatestNotificationTest {
     fun tapDoesNothingWhenTheAppIsGoneToo() {
         assertEquals(emptyList<String>(), tap(sent = null, appExists = false))
         assertEquals(listOf("send"), tap(sent = false, appExists = false))
+    }
+
+    /** Medier-kortet (#108) har intet at fjerne: sessionActivity, ellers kildeappen, ellers intet. */
+    @Test
+    fun mediaTapSendsSessionActivityElseOpensTheAppElseNothing() {
+        fun mediaTap(sent: Boolean?, appExists: Boolean = true): List<String> {
+            val calls = mutableListOf<String>()
+            performCardTap(
+                send = sent?.let { ok -> { calls += "send"; ok } },
+                findApp = { if (appExists) ({ calls += "open"; Unit }) else null },
+            )
+            return calls
+        }
+        assertEquals(listOf("send"), mediaTap(sent = true))
+        assertEquals(listOf("open"), mediaTap(sent = null))
+        assertEquals(listOf("send", "open"), mediaTap(sent = false))
+        assertEquals(emptyList<String>(), mediaTap(sent = null, appExists = false))
     }
 
     @Test

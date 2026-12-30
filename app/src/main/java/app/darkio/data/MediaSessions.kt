@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 
-/** Kortets tilstand og den controller, knapperne styrer (null uden aktiv session). */
+/** Kortets tilstand og den controller, kortet og knapperne bruger (null uden aktiv session). */
 data class MediaNow(val state: NowPlaying, val controller: MediaController? = null)
 
 private fun listener(context: Context) = ComponentName(context, MediaListener::class.java)

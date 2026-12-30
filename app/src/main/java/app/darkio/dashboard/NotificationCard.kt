@@ -1,10 +1,6 @@
 package app.darkio.dashboard
 
-import android.app.ActivityOptions
-import android.app.PendingIntent
 import android.content.Context
-import android.content.pm.LauncherApps
-import android.os.Build
 import android.os.Process
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -33,7 +29,7 @@ import app.darkio.R
 import app.darkio.data.LatestNotification
 import app.darkio.data.LatestNotificationStore
 import app.darkio.data.NotificationTarget
-import app.darkio.data.performNotificationTap
+import app.darkio.data.openFromCard
 import app.darkio.ui.TypewriterText
 import app.darkio.ui.theme.DarkIOColors
 import app.darkio.ui.theme.DarkIOShapes
@@ -132,37 +128,8 @@ fun NotificationCard(
     }
 }
 
-/** Sender notifikationens intent eller åbner kildeappen (#107). Fejl sluges uden log (N5). */
-private fun openNotification(context: Context, target: NotificationTarget) {
-    runCatching {
-        performNotificationTap(
-            send = target.contentIntent?.let { intent -> { sendFromForeground(intent) } },
-            autoCancel = target.autoCancel,
-            cancel = { LatestNotificationStore.canceller?.invoke(target.key) },
-            findApp = {
-                val launcher = context.getSystemService(LauncherApps::class.java)
-                val user = target.user ?: Process.myUserHandle()
-                launcher.getActivityList(target.packageName, user).firstOrNull()?.let { activity ->
-                    { launcher.startMainActivity(activity.componentName, user, null, null) }
-                }
-            },
-        )
+/** Sender notifikationens intent eller åbner kildeappen (#107). */
+private fun openNotification(context: Context, target: NotificationTarget) =
+    openFromCard(context, target.packageName, listOf(target.user ?: Process.myUserHandle()), target.contentIntent, target.autoCancel) {
+        LatestNotificationStore.canceller?.invoke(target.key)
     }
-}
-
-/** Lader modtageren starte en aktivitet, fordi DarkIO er synlig; false, hvis intentet er annulleret. */
-private fun sendFromForeground(intent: PendingIntent): Boolean {
-    val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
-        ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE
-    } else {
-        @Suppress("DEPRECATION")
-        ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
-    }
-    val options = ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(mode).toBundle()
-    return try {
-        intent.send(options)
-        true
-    } catch (_: PendingIntent.CanceledException) {
-        false
-    }
-}

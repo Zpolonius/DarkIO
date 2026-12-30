@@ -61,23 +61,6 @@ fun extractLatestNotification(snapshot: NotificationSnapshot): LatestNotificatio
 fun selectLatestNotification(snapshots: Iterable<NotificationSnapshot>): LatestNotification? =
     snapshots.mapNotNull(::extractLatestNotification).maxByOrNull { it.postTime }
 
-/**
- * Tryk på kortet (#107): send notifikationens intent ([send] er null uden intent og false, hvis den er annulleret),
- * ellers åbn kildeappen; findes den heller ikke ([findApp] giver null), sker intet.
- */
-fun performNotificationTap(
-    send: (() -> Boolean)?,
-    autoCancel: Boolean,
-    cancel: () -> Unit,
-    findApp: () -> (() -> Unit)?,
-) {
-    if (send?.invoke() == true) {
-        if (autoCancel) cancel()
-    } else {
-        findApp()?.invoke()
-    }
-}
-
 /** In-memory holder til seneste notifikation. Skriver aldrig til disk og logger aldrig indhold (N5). */
 object LatestNotificationStore {
     private val _latest = MutableStateFlow<LatestNotification?>(null)
