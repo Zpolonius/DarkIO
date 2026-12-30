@@ -54,6 +54,8 @@ import app.darkio.R
 import app.darkio.data.AppCategory
 import app.darkio.data.AppEntry
 import app.darkio.data.AppIconCache
+import app.darkio.data.Category
+import app.darkio.data.DEFAULT_CATEGORIES
 import app.darkio.ui.onVerticalSwipe
 import app.darkio.ui.theme.DarkIOColors
 import app.darkio.ui.theme.DarkIOShapes
@@ -72,11 +74,18 @@ fun AppDrawer(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     elapsedRealtime: () -> Long = SystemClock::elapsedRealtime,
+    categories: List<Category> = DEFAULT_CATEGORIES,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
-    var selectedCategory by rememberSaveable { mutableStateOf(AppCategory.ALL) }
+    var selectedCategory by rememberSaveable { mutableStateOf(AppCategory.ALL.slug) }
+    // En slettet kategori sender skuffen til "alle". En tom liste er ikke indlæst endnu og må ikke nulstille valget.
+    if (selectedCategory != AppCategory.ALL.slug && categories.isNotEmpty() && categories.none { it.id == selectedCategory }) {
+        selectedCategory = AppCategory.ALL.slug
+    }
+    val selected = categories.firstOrNull { it.id == selectedCategory }
+    val selectedName = if (selected != null) categoryName(selected) else stringResource(AppCategory.ALL.labelRes)
     val filteredApps = remember(apps, selectedCategory) {
-        if (selectedCategory == AppCategory.ALL) apps
+        if (selectedCategory == AppCategory.ALL.slug) apps
         else apps.filter { it.category == selectedCategory }
     }
     val results = remember(query, apps) { searchApps(apps, query) }
@@ -133,7 +142,7 @@ fun AppDrawer(
                     .testTag("drawerHeader"),
             ) {
                 BasicText(
-                    stringResource(R.string.drawer_header, selectedCategory.slug, filteredApps.size),
+                    stringResource(R.string.drawer_header, selectedName.lowercase(), filteredApps.size),
                     style = DarkIOType.Label.copy(color = DarkIOColors.InkMuted),
                 )
             }
@@ -164,7 +173,8 @@ fun AppDrawer(
                 .background(DarkIOColors.Line),
         )
         CategoryBar(
-            selectedCategory = selectedCategory,
+            categories = categories,
+            selectedId = selectedCategory,
             onSelectCategory = { selectedCategory = it },
             modifier = Modifier.fillMaxWidth().testTag("categoryBar"),
         )

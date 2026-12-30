@@ -118,7 +118,7 @@ Hjemskærmen viser brugerens egen baggrund, fx et familiebillede. Android tegner
 | IconTile | App-ikon med navn i gitter, favoritter og lister |
 | DashboardCard | Kalender-, trænings-, fokus-, skridt-, forbrændt-, tip- og notifikationskort |
 | SearchField | `>`-søgefeltet nederst på hjem, i skuffe og i søgning |
-| CategoryBar | Bundbaren med 7 kategori-ikoner i skuffen |
+| CategoryBar | Bundbaren i skuffen med „alle“ og brugerens kategorier (egne kategorier har et mærkat-ikon); ruller vandret, når de ikke kan være der |
 | Toggle | Tænd/sluk i indstillinger |
 
 ## Til udviklingen (Jetpack Compose)

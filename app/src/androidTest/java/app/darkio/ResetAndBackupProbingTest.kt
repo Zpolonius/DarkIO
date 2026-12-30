@@ -5,6 +5,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import app.darkio.data.AccentChoice
 import app.darkio.data.AppChoice
 import app.darkio.data.AppDatabase
+import app.darkio.data.DEFAULT_CATEGORIES
 import app.darkio.data.HomeCard
 import app.darkio.data.PageShortcut
 import app.darkio.data.WorkoutDay
@@ -42,6 +43,8 @@ class ResetAndBackupProbingTest {
 
             wDao.upsert(WorkoutDay(1, "mandag", "løb"))
             wDao.insertCompleted(WorkoutRecord("2026-11-13"))
+            dao.addCategory("egen", "Musik")
+            dao.renameCategory("spil", "Leg")
 
             // Setup custom DataStore state
             context.darkIoPrefs.updateSettings {
@@ -73,6 +76,9 @@ class ResetAndBackupProbingTest {
             assertEquals(emptyList<AppChoice>(), dao.all().first())
             assertEquals(emptyList<PageShortcut>(), dao.shortcuts().first())
             assertEquals(emptyList<String>(), wDao.getCompletedDates())
+
+            // Assert Room: categories are back to the six defaults with their own names
+            assertEquals(DEFAULT_CATEGORIES, dao.categories().first())
 
             // Assert Room: workout days are reseeded to default (Tue, Thu, Sun)
             val days = wDao.getAllWorkouts()

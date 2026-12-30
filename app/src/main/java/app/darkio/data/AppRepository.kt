@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
 import app.darkio.ui.theme.DarkIOSize
+import java.util.UUID
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -30,7 +31,8 @@ data class AppEntry(
     val id: String,
     val label: String,
     val info: LauncherActivityInfo? = null,
-    val category: AppCategory = appCategoryOf(info?.applicationInfo),
+    /** Kategori-id: den automatiske, indtil [withCustomCategories] har lagt brugerens valg og kategorier på. */
+    val category: String = appCategoryOf(info?.applicationInfo).slug,
 )
 
 fun appId(packageName: String, activity: String, userSerial: Long): String =
@@ -42,6 +44,7 @@ fun buildAppLists(
     choices: List<AppChoice>,
     shortcuts: List<PageShortcut>,
     mediaRows: List<MediaApp> = emptyList(),
+    categories: List<Category> = DEFAULT_CATEGORIES,
 ): AppLists {
     val installedIds = installed.map { it.id }.toSet()
     fun AppChoice.id() = appId(packageName, activity, userSerial)
@@ -50,11 +53,12 @@ fun buildAppLists(
     val slots = validChoices.filter { it.favoriteSlot != null }.associate { it.id() to it.favoriteSlot!! }
     val validShortcuts = shortcuts.filter { appId(it.packageName, it.activity, it.userSerial) in installedIds }
     val shortcutPages = (0 until PAGE_COUNT) + WORK_SHORTCUTS_PAGE
-    val split = splitApps(withCustomCategories(installed, custom), validChoices.filter { it.hidden }.map { it.id() }.toSet())
+    val split = splitApps(withCustomCategories(installed, custom, categories), validChoices.filter { it.hidden }.map { it.id() }.toSet())
     return split.copy(
         favoriteSlots = slots,
         shortcutSlots = shortcutPages.associateWith { shortcutSlotsOnPage(validShortcuts, it) },
         mediaApps = mediaAppList(split.visible, mediaRows),
+        categories = categories,
     )
 }
 
@@ -68,10 +72,11 @@ class AppRepository(
     private val launcherApps = try { context.getSystemService(LauncherApps::class.java) } catch (_: Exception) { null }
     private val userManager = try { context.getSystemService(UserManager::class.java) } catch (_: Exception) { null }
     private val installed = MutableStateFlow<List<AppEntry>>(emptyList())
-    val lists: StateFlow<AppLists> = combine(installed, choices.all(), choices.shortcuts(), choices.mediaApps()) { apps, rows, shortcuts, media ->
-        buildAppLists(apps, rows, shortcuts, media)
+    val lists: StateFlow<AppLists> = combine(installed, choices.all(), choices.shortcuts(), choices.mediaApps(), choices.categories()) { apps, rows, shortcuts, media, categories ->
+        buildAppLists(apps, rows, shortcuts, media, categories)
     }
-        .stateIn(scope, SharingStarted.Eagerly, AppLists(emptyList(), emptyList()))
+        // Ingen kategorier, før Room har svaret, så standardkategorierne ikke glimter hos en bruger, der har ændret dem.
+        .stateIn(scope, SharingStarted.Eagerly, AppLists(emptyList(), emptyList(), categories = emptyList()))
     private var job: Job? = null
 
     internal val callback = object : LauncherApps.Callback() {
@@ -154,11 +159,27 @@ class AppRepository(
         }
     }
 
-    fun setCategory(app: AppEntry, category: AppCategory) {
+    fun addCategory(name: String) {
+        scope.launch(ioDispatcher) { choices.addCategory(UUID.randomUUID().toString(), name) }
+    }
+
+    fun renameCategory(id: String, name: String) {
+        scope.launch(ioDispatcher) { choices.renameCategory(id, name) }
+    }
+
+    fun deleteCategory(id: String) {
+        scope.launch(ioDispatcher) { choices.deleteCategory(id) }
+    }
+
+    fun moveCategory(id: String, up: Boolean) {
+        scope.launch(ioDispatcher) { choices.moveCategory(id, up) }
+    }
+
+    fun setCategory(app: AppEntry, categoryId: String) {
         val info = app.info ?: return
         scope.launch(ioDispatcher) {
             val serial = userManager?.getSerialNumberForUser(info.user) ?: 0L
-            choices.setCategory(info.componentName.packageName, info.componentName.className, serial, category.slug)
+            choices.setCategory(info.componentName.packageName, info.componentName.className, serial, categoryId)
         }
     }
 

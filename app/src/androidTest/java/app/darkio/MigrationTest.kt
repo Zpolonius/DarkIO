@@ -1,6 +1,7 @@
 package app.darkio
 
 import androidx.room.testing.MigrationTestHelper
+import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.test.platform.app.InstrumentationRegistry
 import app.darkio.data.AppDatabase
 import app.darkio.data.MIGRATION_1_2
@@ -8,6 +9,7 @@ import app.darkio.data.MIGRATION_2_3
 import app.darkio.data.MIGRATION_3_4
 import app.darkio.data.MIGRATION_4_5
 import app.darkio.data.MIGRATION_5_6
+import app.darkio.data.MIGRATION_6_7
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -240,5 +242,35 @@ class MigrationTest {
             assertEquals("2026-11-10", it.getString(0))
         }
         db.execSQL("INSERT INTO media_app VALUES ('m','m.Main',0,0)")
+    }
+
+    @Test
+    fun migrate6To7AddsTheSixDefaultCategoriesAndKeepsEveryExistingRow() {
+        val inserts = listOf(
+            "INSERT INTO app_choice VALUES ('fav','fav.Main',0,0,NULL,2)",
+            "INSERT INTO app_choice VALUES ('hid','hid.Main',0,1,'værktøj',NULL)",
+            "INSERT INTO page_shortcut VALUES (-1,'work','work.Main',0,0)",
+            "INSERT INTO page_shortcut VALUES (1,'shortcut','shortcut.Main',0,3)",
+            "INSERT INTO media_app VALUES ('m','m.Main',0,0)",
+            "INSERT INTO workout_day VALUES (2, 'tirsdag: løb', 'løb', '2026-11-10', 8)",
+            "INSERT INTO workout_record VALUES ('2026-11-10')",
+        )
+        val tables = listOf("app_choice", "page_shortcut", "media_app", "workout_day", "workout_record")
+        fun SupportSQLiteDatabase.rows(sql: String) = query(sql).use { c ->
+            generateSequence { if (c.moveToNext()) (0 until c.columnCount).map { c.getString(it) } else null }.toList()
+        }
+        fun SupportSQLiteDatabase.everything() = tables.associateWith { rows("SELECT * FROM $it").toSet() }
+        val old = helper.createDatabase("migration-test-6-7", 6)
+        inserts.forEach(old::execSQL)
+        val before = old.everything()
+        old.close()
+
+        val db = helper.runMigrationsAndValidate("migration-test-6-7", 7, true, MIGRATION_6_7)
+
+        assertEquals(before, db.everything())
+        assertEquals(
+            listOf("social", "spil", "foto", "arbejde", "værktøj", "andet").mapIndexed { i, id -> listOf(id, null, "$i") },
+            db.rows("SELECT id, name, position FROM category ORDER BY position"),
+        )
     }
 }

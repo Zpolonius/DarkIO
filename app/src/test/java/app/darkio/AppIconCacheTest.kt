@@ -65,6 +65,13 @@ class AppIconCacheTest {
         override suspend fun insertMediaApp(app: app.darkio.data.MediaApp) {}
         override suspend fun removeMediaApp(packageName: String, activity: String, userSerial: Long) {}
         override suspend fun clearAllMediaApps() {}
+        override fun categories(): kotlinx.coroutines.flow.Flow<List<app.darkio.data.Category>> =
+            kotlinx.coroutines.flow.flowOf(emptyList())
+        override suspend fun categoryList(): List<app.darkio.data.Category> = emptyList()
+        override suspend fun upsertCategories(categories: List<app.darkio.data.Category>) {}
+        override suspend fun renameCategory(id: String, name: String) {}
+        override suspend fun deleteCategory(id: String) {}
+        override suspend fun clearAllCategories() {}
     }
 
     private fun dummyDao(): AppChoiceDao = FakeAppChoiceDao()

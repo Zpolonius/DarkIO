@@ -23,7 +23,7 @@ import org.junit.Test
 class AppChoiceDbTest {
     private val inst = InstrumentationRegistry.getInstrumentation()
     private val context = inst.targetContext
-    private val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
+    private val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).addCallback(AppDatabase.SEED).build()
     private val dao = db.choices()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val self = "app.darkio/app.darkio.MainActivity#"
@@ -100,7 +100,7 @@ class AppChoiceDbTest {
         val app = withTimeout(10_000) { repo.lists.first { l -> l.visible.any { it.id.startsWith(self) } } }
             .visible.first { it.id.startsWith(self) }
         val auto = app.category
-        val other = AppCategory.entries.first { it != AppCategory.ALL && it != auto }
+        val other = AppCategory.entries.first { it != AppCategory.ALL && it.slug != auto }.slug
         inst.runOnMainSync { repo.setCategory(app, other) }
         withTimeout(10_000) { repo.lists.first { l -> l.visible.any { it.id == app.id && it.category == other } } }
         inst.runOnMainSync { repo.stop() }

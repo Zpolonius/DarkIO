@@ -30,6 +30,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
@@ -297,7 +298,8 @@ class SettingsUiTest {
     fun resetAllActionRequiresConfirmationAndCanBeCancelled() {
         show()
         longPressMargin()
-        val link = rule.onNodeWithTag("link_reset_all")
+        // Rækken "Kategorier" kan skubbe linket under skærmens kant.
+        val link = rule.onNodeWithTag("link_reset_all").performScrollTo()
         link.assertHeightIsAtLeast(DarkIOSize.TouchTarget)
         link.performClick()
         val confirm = rule.onNodeWithTag("confirmReset")
