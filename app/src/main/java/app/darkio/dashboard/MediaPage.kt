@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.pm.LauncherApps
 import android.media.session.MediaController
 import android.os.Process
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,11 +24,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,13 +33,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -221,15 +227,16 @@ private fun MediaPageBottom(
             }
         }
         when (val state = now?.state) {
-            NowPlaying.NoAccess -> PillButton(stringResource(R.string.media_grant_access), "mediaGrant", Modifier.fillMaxWidth()) {
-                if (onGrantAccess != null) onGrantAccess() else openMediaAccessSettings(context)
+            NowPlaying.NoAccess -> PillButton("mediaGrant", Modifier.fillMaxWidth(), { if (onGrantAccess != null) onGrantAccess() else openMediaAccessSettings(context) }) {
+                BasicText(stringResource(R.string.media_grant_access), style = DarkIOType.Button.copy(color = DarkIOColors.Ink))
             }
             is NowPlaying.Playing -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(DarkIOSpace.S2)) {
-                PillButton(stringResource(R.string.media_previous), "mediaPrev", Modifier.weight(1f)) { control { skipToPrevious() } }
-                PillButton(stringResource(if (state.isPlaying) R.string.media_pause else R.string.media_play), "mediaPlayPause", Modifier.weight(1f)) {
+                val button = Modifier.weight(1f).heightIn(min = DarkIOSize.TouchTarget)
+                MediaButton(MediaGlyph.PREVIOUS, "mediaPrev", button) { control { skipToPrevious() } }
+                MediaButton(if (state.isPlaying) MediaGlyph.PAUSE else MediaGlyph.PLAY, "mediaPlayPause", button) {
                     control { if (state.isPlaying) pause() else play() }
                 }
-                PillButton(stringResource(R.string.media_next), "mediaNext", Modifier.weight(1f)) { control { skipToNext() } }
+                MediaButton(MediaGlyph.NEXT, "mediaNext", button) { control { skipToNext() } }
             }
             else -> {}
         }
@@ -237,7 +244,7 @@ private fun MediaPageBottom(
 }
 
 @Composable
-private fun PillButton(text: String, tag: String, modifier: Modifier, onClick: () -> Unit) {
+private fun PillButton(tag: String, modifier: Modifier, onClick: () -> Unit, content: @Composable () -> Unit) {
     Box(
         modifier
             .testTag(tag)
@@ -247,5 +254,31 @@ private fun PillButton(text: String, tag: String, modifier: Modifier, onClick: (
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = DarkIOSpace.S4, vertical = DarkIOSpace.S2),
         contentAlignment = Alignment.Center,
-    ) { BasicText(text, style = DarkIOType.Button.copy(color = DarkIOColors.Ink)) }
+    ) { content() }
+}
+
+private enum class MediaGlyph(val labelRes: Int) {
+    PREVIOUS(R.string.media_previous), PLAY(R.string.media_play), PAUSE(R.string.media_pause), NEXT(R.string.media_next)
+}
+
+/** Knap med et klassisk medieikon: streg på et 24-gitter som [app.darkio.drawer.CategoryIcon]. Navnet læses af TalkBack. */
+@Composable
+private fun MediaButton(glyph: MediaGlyph, tag: String, modifier: Modifier, onClick: () -> Unit) {
+    val label = stringResource(glyph.labelRes)
+    PillButton(tag, modifier.semantics { contentDescription = label }, onClick) {
+        Canvas(Modifier.size(DarkIOSize.GlyphSize)) {
+            val s = size.width / 24f
+            val stroke = Stroke(DarkIOSize.GlyphStroke.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+            fun bar(x: Float) = drawLine(DarkIOColors.Ink, Offset(x * s, 5.5f * s), Offset(x * s, 18.5f * s), stroke.width, StrokeCap.Round)
+            fun triangle(base: Float, tip: Float) = drawPath(Path().apply {
+                moveTo(base * s, 5.5f * s); lineTo(tip * s, 12f * s); lineTo(base * s, 18.5f * s); close()
+            }, DarkIOColors.Ink, style = stroke)
+            when (glyph) {
+                MediaGlyph.PREVIOUS -> { bar(5.5f); triangle(base = 18.5f, tip = 9f) }
+                MediaGlyph.PLAY -> triangle(base = 7.5f, tip = 18.5f)
+                MediaGlyph.PAUSE -> { bar(8.5f); bar(15.5f) }
+                MediaGlyph.NEXT -> { triangle(base = 5.5f, tip = 15f); bar(18.5f) }
+            }
+        }
+    }
 }

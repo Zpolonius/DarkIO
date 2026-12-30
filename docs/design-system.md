@@ -104,7 +104,7 @@ Hjemskærmen viser brugerens egen baggrund, fx et familiebillede. Android tegner
 
 ## Ikonografi
 
-- Stregikoner på et 24-gitter: `glyph-stroke` 1.9, runde ender og hjørner, ingen fyld.
+- Stregikoner på et 24-gitter: `glyph-stroke` 1.9, runde ender og hjørner, ingen fyld. Det gælder også medieknapperne (forrige, afspil, pause, næste).
 - I et ikonfelt: `bg`-farvet glyf på en `pastel-*` flade med `radius-lg`.
 - I baren og menuer: `ink-muted` glyf, eller `bg` på `accent`, når den er valgt.
 - De rigtige app-ikoner kommer fra telefonen (adaptive icons) og beskæres til `radius-lg`. Pastel-felterne i mockups er kun pladsholdere.
