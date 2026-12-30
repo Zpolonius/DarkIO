@@ -21,6 +21,11 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.lifecycleScope
 import app.darkio.data.AppDatabase
 import app.darkio.data.AppRepository
+import app.darkio.data.Pomodoro
+import app.darkio.data.clearGoneTimerApp
+import app.darkio.data.pomodoro
+import app.darkio.data.setPomodoroStart
+import app.darkio.data.setTimerApp
 import app.darkio.data.darkIoPrefs
 import app.darkio.data.ensureFyraftenZenRule
 import app.darkio.data.expandNotificationPanel
@@ -98,6 +103,8 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        // En skjult eller afinstalleret timer-app glemmes (F26).
+        lifecycleScope.launch(Dispatchers.IO) { apps.lists.collect { darkIoPrefs.clearGoneTimerApp(it) } }
         setContent {
             val current = settings
             if (current == null) {
@@ -117,6 +124,9 @@ class MainActivity : ComponentActivity() {
                 onSetShortcuts = apps::setShortcutSlots,
                 onToggleMedia = apps::setMediaApp,
                 onSetCategory = apps::setCategory,
+                pomodoro = darkIoPrefs.pomodoro().collectAsState(initial = Pomodoro()).value,
+                onPomodoroStarted = { lifecycleScope.launch { darkIoPrefs.setPomodoroStart(it) } },
+                onSetTimerApp = { lifecycleScope.launch { darkIoPrefs.setTimerApp(it.id) } },
                 onAppInfo = apps::openAppInfo,
                 onUninstall = apps::uninstall,
                 homeSignal = homeSignal,

@@ -244,7 +244,7 @@ private fun MediaPageBottom(
 }
 
 @Composable
-private fun PillButton(tag: String, modifier: Modifier, onClick: () -> Unit, content: @Composable () -> Unit) {
+internal fun PillButton(tag: String, modifier: Modifier, onClick: () -> Unit, content: @Composable () -> Unit) {
     Box(
         modifier
             .testTag(tag)

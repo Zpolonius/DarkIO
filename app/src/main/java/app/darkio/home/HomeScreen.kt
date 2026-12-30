@@ -1,5 +1,6 @@
 package app.darkio.home
 
+import android.content.Intent
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -71,6 +72,7 @@ import app.darkio.dashboard.FocusCard
 import app.darkio.dashboard.FocusData
 import app.darkio.dashboard.MediaPage
 import app.darkio.dashboard.NotificationCard
+import app.darkio.dashboard.PomodoroButton
 import app.darkio.dashboard.StepsCard
 import app.darkio.dashboard.WorkoutCard
 import app.darkio.dashboard.BuildPage
@@ -80,9 +82,11 @@ import app.darkio.data.AppEntry
 import app.darkio.data.AppLists
 import app.darkio.data.BALANCE_PAGE
 import app.darkio.data.BedtimeSummary
+import app.darkio.data.ClockStamp
 import app.darkio.data.HomeCard
 import app.darkio.data.MEDIA_PAGE
 import app.darkio.data.MediaNow
+import app.darkio.data.Pomodoro
 import app.darkio.data.Settings
 import app.darkio.data.WORK_PAGE
 import app.darkio.data.WORK_SHORTCUTS_PAGE
@@ -151,6 +155,12 @@ fun HomeScreen(
     onOpenClock: (() -> Unit)? = null,
     focusOverride: FocusData? = null,
     elapsedRealtime: () -> Long = SystemClock::elapsedRealtime,
+    pomodoro: Pomodoro = Pomodoro(),
+    onPomodoroStarted: (ClockStamp) -> Unit = {},
+    onSetTimerApp: (AppEntry) -> Unit = {},
+    canSetTimer: ((Intent) -> Boolean)? = null,
+    onStartTimer: ((Intent) -> Unit)? = null,
+    wallMillis: () -> Long = System::currentTimeMillis,
 ) {
     val context = LocalContext.current
     var resumeTick by remember { mutableIntStateOf(0) }
@@ -195,6 +205,7 @@ fun HomeScreen(
         drawerOpen = true
     }
     var mediaPickerOpen by rememberSaveable { mutableStateOf(false) }
+    var timerPickerOpen by rememberSaveable { mutableStateOf(false) }
     var hiddenOpen by rememberSaveable { mutableStateOf(false) }
     var workoutOpen by rememberSaveable { mutableStateOf(false) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
@@ -218,6 +229,7 @@ fun HomeScreen(
             openWorkHoursHandled = openWorkHoursSignal
             drawerOpen = false
             mediaPickerOpen = false
+            timerPickerOpen = false
             hiddenOpen = false
             workoutOpen = false
             scrollToWorkHours = true
@@ -249,6 +261,7 @@ fun HomeScreen(
     BackHandler(enabled = workoutOpen) { workoutOpen = false }
     BackHandler(enabled = menuApp != null) { menuAppId = null }
     BackHandler(enabled = mediaPickerOpen) { mediaPickerOpen = false }
+    BackHandler(enabled = timerPickerOpen) { timerPickerOpen = false }
     // Skuffen og hjem komponeres ikke bag skærmen, så tryk og TalkBack ikke når dem.
     if (hiddenOpen) {
         HiddenAppsScreen(apps.hidden, onShowAgain = { onSetHidden(it, false) })
@@ -276,9 +289,9 @@ fun HomeScreen(
         )
         return
     }
-    // Skuffe, medie-vælger og søgning ligger over siderne, så de ikke kan ses.
-    val pagesCovered = drawerOpen || mediaPickerOpen || query.isNotBlank()
-    val canOpenSettings = !drawerOpen && !mediaPickerOpen && query.isEmpty() && menuApp == null
+    // Skuffe, app-vælgere og søgning ligger over siderne, så de ikke kan ses.
+    val pagesCovered = drawerOpen || mediaPickerOpen || timerPickerOpen || query.isNotBlank()
+    val canOpenSettings = !drawerOpen && !mediaPickerOpen && !timerPickerOpen && query.isEmpty() && menuApp == null
     val swipePx = with(LocalDensity.current) { DarkIOSize.TouchMin.toPx() }
     val motion = tween<IntOffset>(DarkIOMotion.DrawerMs)
     val fade = tween<Float>(DarkIOMotion.DrawerMs)
@@ -493,6 +506,18 @@ fun HomeScreen(
                                     style = DarkIOType.Data.copy(color = DarkIOColors.InkSoft),
                                     modifier = Modifier.testTag("page$p").clip(DarkIOShapes.Pill).background(DarkIOColors.SurfaceGlass).padding(horizontal = DarkIOSpace.S3, vertical = DarkIOSpace.S1),
                                 )
+                                // Ved siden af mærkatet, så knappen også er under midten, mens hintet til nye brugere vises (F15).
+                                if (p == BALANCE_PAGE) PomodoroButton(
+                                    pomodoro = pomodoro,
+                                    apps = apps.visible,
+                                    visible = p == pager.currentPage && !pagesCovered,
+                                    now = { ClockStamp(wallMillis(), elapsedRealtime()) },
+                                    onStarted = onPomodoroStarted,
+                                    onLaunch = onLaunch,
+                                    onPickTimerApp = { timerPickerOpen = true },
+                                    canSetTimer = canSetTimer,
+                                    startTimer = onStartTimer,
+                                )
                                 if (p == 0 && isWorkHours && !isBedtime) {
                                     BasicText(
                                         stringResource(R.string.work_hours_badge),
@@ -630,14 +655,15 @@ fun HomeScreen(
                 elapsedRealtime = elapsedRealtime,
             )
         }
-        if (mediaPickerOpen) {
-            // Samme app-skuffe som hjemmets, men et tryk vælger appen til medier i stedet for at starte den.
+        if (mediaPickerOpen || timerPickerOpen) {
+            // Samme app-skuffe som hjemmets, men et tryk vælger appen til medier eller timer i stedet for at starte den.
+            val closePicker = { mediaPickerOpen = false; timerPickerOpen = false }
             AppDrawer(
-                apps = apps.visible.filter { app -> apps.mediaApps.none { it.id == app.id } },
-                onLaunch = { onToggleMedia(it, true); mediaPickerOpen = false },
+                apps = if (timerPickerOpen) apps.visible else apps.visible.filter { app -> apps.mediaApps.none { it.id == app.id } },
+                onLaunch = { if (timerPickerOpen) onSetTimerApp(it) else onToggleMedia(it, true); closePicker() },
                 onMenu = {},
-                onDismiss = { mediaPickerOpen = false },
-                modifier = Modifier.align(Alignment.BottomCenter).statusBarsPadding().imePadding().heightIn(max = maxHeight * DarkIOSize.DrawerMaxFraction).testTag("mediaPicker"),
+                onDismiss = closePicker,
+                modifier = Modifier.align(Alignment.BottomCenter).statusBarsPadding().imePadding().heightIn(max = maxHeight * DarkIOSize.DrawerMaxFraction).testTag(if (timerPickerOpen) "timerPicker" else "mediaPicker"),
             )
         }
         if (menuApp != null) {

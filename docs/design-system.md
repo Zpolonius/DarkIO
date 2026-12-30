@@ -58,12 +58,13 @@ Andre bevægelser holdes korte: 150–200 ms til skuffen og bundark, ingen fjedr
 
 ## Hjemskærmens sider
 
-Hjemskærmen har fem sider, og i arbejdstiden en sjette, med hver sit fokus: **i dag** (ur, aftale, seneste notifikation), **træning** (dagens pas, ugen, skridt, forbrændt), **byg** (AI-apps: Claude, ChatGPT og Gemini med seneste samtale, sidst brugt og genveje; dagens tip øverst), **medier** („spiller nu“ og dine medie-apps), **balance** (fokus: skærmtid og oplåsninger) og, kun i arbejdstiden, **arbejde** (arbejdsaftale, egne genveje og Fyraften). Medier-siden viser ikke sit navn øverst (kun prikkens TalkBack-label); tryk på „spiller nu“-kortet åbner afspilleren.
+Hjemskærmen har fem sider, og i arbejdstiden en sjette, med hver sit fokus: **i dag** (ur, aftale, seneste notifikation), **træning** (dagens pas, ugen, skridt, forbrændt), **byg** (AI-apps: Claude, ChatGPT og Gemini med seneste samtale, sidst brugt og genveje; dagens tip øverst), **medier** („spiller nu“ og dine medie-apps), **balance** (fokus: skærmtid og oplåsninger, og Pomodoro) og, kun i arbejdstiden, **arbejde** (arbejdsaftale, egne genveje og Fyraften). Medier-siden viser ikke sit navn øverst (kun prikkens TalkBack-label); tryk på „spiller nu“-kortet åbner afspilleren.
 
 - Nederst på alle sider undtagen byg, i samme rækkefølge: sideprikker, en række med 4 genveje der hører til siden, en fast dock med 4 favoritter (`surface-glass`, `radius-xl`-agtigt 24px hjørne) og søgefeltet. På side 3 (byg) skjules genvejsrækken, så der er plads til AI-kortene i tommelfingerzonen.
 - Docken og søgefeltet flytter sig aldrig. Kun genvejsrækken og indholdet over den skifter.
 - Sideprikker: aktiv side er en 20 × 6 pille i `accent`, andre er 6 × 6 i `line-strong`; hver prik har en 44 × 44 trykflade.
 - Notifikationskortet på side 1 er én trykflade (som urkortet): et tryk åbner notifikationen som i Androids panel, ellers kildeappen; TalkBack siger „Åbn notifikation fra <app>“. Langt tryk åbner Indstillinger.
+- Balance-siden har en „fokus 25 min“-knap (`surface-glass`, `ink`-tekst, mindst 44 dp) i tommelfingerzonen ved siden af „balance“-mærkatet. Mens timeren kører, står der i stedet „13 min tilbage“ i en pille uden tryk.
 - Højst seks sider, og den sjette kun i arbejdstiden. Hver ekstra side er en swipe mere til det, du skal bruge.
 
 ### 1a · Hjem: i dag i arbejdstid
