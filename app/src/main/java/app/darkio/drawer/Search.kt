@@ -1,5 +1,6 @@
 package app.darkio.drawer
 
+import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
@@ -21,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,6 +30,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -37,6 +40,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import app.darkio.R
 import app.darkio.data.AppEntry
 import app.darkio.data.appOrder
@@ -77,6 +82,12 @@ fun searchApps(apps: List<AppEntry>, query: String): List<AppEntry> {
         }
 }
 
+private const val CLEAR_SEARCH_AFTER_MS = 30_000L
+
+/** Er man væk fra DarkIO i 30 sekunder eller mere, starter søgningen forfra (F9). Begge tider er [SystemClock.elapsedRealtime]. */
+fun shouldClearSearch(stoppedAt: Long, resumedAt: Long): Boolean = resumedAt - stoppedAt >= CLEAR_SEARCH_AFTER_MS
+
+/** Søgefeltet på hjem og i skuffen. Rydder sig selv efter [shouldClearSearch]; [elapsedRealtime] kan udskiftes i tests. */
 @Composable
 fun SearchField(
     query: String,
@@ -85,8 +96,19 @@ fun SearchField(
     modifier: Modifier = Modifier,
     background: Color = DarkIOColors.Surface,
     placeholder: String = stringResource(R.string.search_placeholder),
+    elapsedRealtime: () -> Long = SystemClock::elapsedRealtime,
 ) {
     var isFocused by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
+    var stoppedAt by rememberSaveable { mutableStateOf<Long?>(null) }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { stoppedAt = elapsedRealtime() }
+    // ON_START og ikke ON_RESUME, så den gamle søgning ikke når at blive vist.
+    LifecycleEventEffect(Lifecycle.Event.ON_START) {
+        if (stoppedAt?.let { shouldClearSearch(it, elapsedRealtime()) } == true) {
+            onQueryChange("")
+            focusManager.clearFocus() // Ellers åbner tastaturet igen.
+        }
+    }
     Row(
         modifier = modifier.fillMaxWidth().height(DarkIOSize.FieldHeight).clip(DarkIOShapes.Lg)
             .background(background).border(1.dp, if (isFocused) DarkIOColors.Accent else DarkIOColors.Line, DarkIOShapes.Lg)

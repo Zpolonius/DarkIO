@@ -1,5 +1,6 @@
 package app.darkio.home
 
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -149,6 +150,7 @@ fun HomeScreen(
     onGrantMediaAccess: (() -> Unit)? = null,
     onOpenClock: (() -> Unit)? = null,
     focusOverride: FocusData? = null,
+    elapsedRealtime: () -> Long = SystemClock::elapsedRealtime,
 ) {
     val context = LocalContext.current
     var resumeTick by remember { mutableIntStateOf(0) }
@@ -609,6 +611,7 @@ fun HomeScreen(
                     onSearch = { results.firstOrNull()?.let(onLaunch) },
                     background = DarkIOColors.SurfaceGlass,
                     placeholder = stringResource(R.string.home_search_placeholder),
+                    elapsedRealtime = elapsedRealtime,
                 )
             }
         }
@@ -624,6 +627,7 @@ fun HomeScreen(
                 onMenu = { menuAppId = it.id },
                 onDismiss = { drawerOpen = false },
                 modifier = Modifier.statusBarsPadding().imePadding().heightIn(max = maxHeight * DarkIOSize.DrawerMaxFraction),
+                elapsedRealtime = elapsedRealtime,
             )
         }
         if (mediaPickerOpen) {
