@@ -11,7 +11,7 @@
 
 ---
 
-DarkIO er en personlig launcher til en Pixel 10 med Android 16, bygget i Kotlin og Jetpack Compose. Den erstatter telefonens hjemskærm med tre sider, en app-skuffe og et dashboard, der viser det, jeg faktisk bruger i løbet af dagen.
+DarkIO er en personlig launcher til en Pixel 10 med Android 16, bygget i Kotlin og Jetpack Compose. Den erstatter telefonens hjemskærm med fem sider, en app-skuffe og et dashboard, der viser det, jeg faktisk bruger i løbet af dagen.
 
 > **Status:** under udvikling. Version 1 bygges ét [issue](https://github.com/Zpolonius/DarkIO/issues) ad gangen.
 
@@ -19,7 +19,7 @@ DarkIO er en personlig launcher til en Pixel 10 med Android 16, bygget i Kotlin 
 
 | | |
 |---|---|
-| **Tre sider** | *i dag* (ur, næste aftale, fokus, seneste notifikation), *træning* (dagens pas, ugen, skridt, forbrændt) og *byg* (dagens vibe-coding-tip og kort til AI-apps) |
+| **Fem sider** | *i dag* (ur, næste aftale, seneste notifikation), *træning* (dagens pas, ugen, skridt, forbrændt), *byg* (dagens vibe-coding-tip og kort til AI-apps), *medier* (spiller nu og medie-apps) og *balance* (fokus: skærmtid og oplåsninger) |
 | **Fast dock** | 4 favoritter og søgefeltet står samme sted på alle sider; over docken skifter 4 genveje med siden |
 | **App-skuffe** | Gitter med rigtige app-ikoner, kategorier i en bundbar, søgning nederst og skjulte apps |
 | **Dashboard** | Kalender, fokus (skærmtid og oplåsninger), skridt og forbrændte kalorier fra Health Connect, dagens træning |
@@ -76,7 +76,7 @@ Tryk derefter på Hjem-knappen og vælg DarkIO, eller gå til **Indstillinger �
 app/src/main/java/app/darkio/
 ├── MainActivity.kt
 ├── data/          LauncherApps, Room, DataStore, Health Connect
-├── home/          de tre sider, dock og genveje
+├── home/          de fem sider, dock og genveje
 ├── drawer/        app-skuffe, kategorier, søgning
 ├── dashboard/     kortene
 ├── settings/      indstillinger
