@@ -1,7 +1,11 @@
 package app.darkio
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -14,6 +18,10 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.platform.app.InstrumentationRegistry
 import app.darkio.data.AppEntry
 import app.darkio.data.AppLists
@@ -37,9 +45,31 @@ class SearchUiTest {
 
     private var hostView: android.view.View? = null
 
-    private fun show(now: ZonedDateTime = ZonedDateTime.now()) = rule.setContent {
+    /** Hjemmets livscyklus og ur, så testen kan gå væk fra DarkIO og komme tilbage. */
+    private class Owner : LifecycleOwner {
+        override val lifecycle = LifecycleRegistry(this)
+    }
+    private val owner = Owner()
+    private var elapsed = 1_000L
+
+    private fun awayFor(millis: Long) {
+        rule.runOnUiThread { owner.lifecycle.currentState = Lifecycle.State.CREATED }
+        elapsed += millis
+        rule.runOnUiThread { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
+        rule.waitForIdle()
+    }
+
+    private fun showWithOwner() {
+        rule.runOnUiThread { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
+        rule.setContent { CompositionLocalProvider(LocalLifecycleOwner provides owner) { Home() } }
+    }
+
+    private fun show(now: ZonedDateTime = ZonedDateTime.now()) = rule.setContent { Home(now) }
+
+    @Composable
+    private fun Home(now: ZonedDateTime = ZonedDateTime.now()) {
         hostView = androidx.compose.ui.platform.LocalView.current
-        HomeScreen(apps = AppLists(apps, emptyList()), hintSeen = true, onHintSeen = {}, onLaunch = { launched = it }, onSetHidden = { _, _ -> }, onSetFavorites = {}, onSetCategory = { _, _ -> }, onAppInfo = {}, onUninstall = {}, nowProvider = { now })
+        HomeScreen(apps = AppLists(apps, emptyList()), hintSeen = true, onHintSeen = {}, onLaunch = { launched = it }, onSetHidden = { _, _ -> }, onSetFavorites = {}, onSetCategory = { _, _ -> }, onAppInfo = {}, onUninstall = {}, nowProvider = { now }, elapsedRealtime = { elapsed })
     }
 
     private fun imeVisible() = androidx.core.view.ViewCompat.getRootWindowInsets(hostView!!)
@@ -116,6 +146,35 @@ class SearchUiTest {
         rule.onNodeWithTag("searchField").performTextInput("App 00")
         rule.onNodeWithTag("searchField").performImeAction()
         assertEquals("App 001", launched?.label)
+    }
+
+    @Test
+    fun searchIsKeptUnder30SecondsAwayAndClearedAfter() {
+        showWithOwner()
+        rule.onNodeWithTag("searchField").performTextInput("App 00")
+        awayFor(29_900)
+        rule.onNodeWithTag("searchField").assertTextEquals("App 00")
+        rule.onNodeWithTag("searchResults").assertIsDisplayed()
+
+        awayFor(30_000)
+        rule.onNodeWithTag("searchField").assertTextEquals("").assertIsNotFocused()
+        rule.onNodeWithTag("searchResults").assertDoesNotExist()
+        rule.onNodeWithTag("page0").assertIsDisplayed()
+        rule.waitUntil(10_000) { !imeVisible() }
+    }
+
+    @Test
+    fun drawerSearchIsClearedButDrawerStaysOpen() {
+        showWithOwner()
+        rule.onNodeWithTag("homePager").performTouchInput { swipeUp() }
+        val field = { rule.onAllNodesWithTag("searchField").let { it[it.fetchSemanticsNodes().size - 1] } }
+        field().performTextInput("015")
+        awayFor(29_900)
+        field().assertTextEquals("015")
+
+        awayFor(30_000)
+        field().assertTextEquals("").assertIsNotFocused()
+        rule.onNodeWithTag("drawerGrid").assertIsDisplayed()
     }
 
     @Test

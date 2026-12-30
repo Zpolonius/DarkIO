@@ -1,5 +1,6 @@
 package app.darkio.drawer
 
+import android.os.SystemClock
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -70,6 +71,7 @@ fun AppDrawer(
     onMenu: (AppEntry) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    elapsedRealtime: () -> Long = SystemClock::elapsedRealtime,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var selectedCategory by rememberSaveable { mutableStateOf(AppCategory.ALL) }
@@ -153,6 +155,7 @@ fun AppDrawer(
             onQueryChange = { query = it },
             onSearch = { results.firstOrNull()?.let(onLaunch) },
             modifier = Modifier.padding(horizontal = DarkIOSpace.S4, vertical = DarkIOSpace.S2),
+            elapsedRealtime = elapsedRealtime,
         )
         Box(
             Modifier

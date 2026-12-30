@@ -3,10 +3,20 @@ package app.darkio
 import app.darkio.data.AppEntry
 import app.darkio.drawer.normalizeForSearch
 import app.darkio.drawer.searchApps
+import app.darkio.drawer.shouldClearSearch
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SearchTest {
+    @Test
+    fun searchIsClearedFrom30SecondsAway() {
+        assertFalse(shouldClearSearch(stoppedAt = 5_000, resumedAt = 5_000))
+        assertFalse(shouldClearSearch(stoppedAt = 5_000, resumedAt = 34_900))
+        assertTrue(shouldClearSearch(stoppedAt = 5_000, resumedAt = 35_000))
+    }
+
     @Test
     fun normalizationPreservesDanishLettersBothCasesAndDecomposed() {
         listOf(
