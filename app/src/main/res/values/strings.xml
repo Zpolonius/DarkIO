@@ -5,6 +5,7 @@
     <string name="page_training">træning</string>
     <string name="page_build">byg</string>
     <string name="page_media">medier</string>
+    <string name="page_balance">balance</string>
     <string name="welcome_prompt">darkio --hej</string>
     <string name="hint_swipe_up">// swipe op for alle apps</string>
     <string name="settings_title">Indstillinger</string>

@@ -426,7 +426,7 @@ suspend fun queryUsageStatsFocusData(
 }
 
 /**
- * Fokus-kort til hjemskærmens "i dag"-side (F16, N4, N10).
+ * Fokus-kort til hjemskærmens "balance"-side (F16, N4, N10).
  * Kompakt visning: dagens skærmtid og oplåsninger.
  * Ved tryk: detaljevisning med forskel mod i går, timesøjler (nu i accent, andre i pastel-sky), top 3 apps og link til Digital Wellbeing.
  */

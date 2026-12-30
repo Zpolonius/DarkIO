@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -18,15 +19,24 @@ import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import androidx.test.platform.app.InstrumentationRegistry
+import app.darkio.dashboard.FocusData
+import app.darkio.dashboard.HourlyBar
+import app.darkio.dashboard.TopAppUsage
+import app.darkio.dashboard.dashboardCardCache
 import app.darkio.data.AppEntry
+import app.darkio.data.HomeCard
+import app.darkio.data.Settings
 import app.darkio.data.splitApps
 import app.darkio.home.HomeScreen
 import app.darkio.ui.theme.DarkIOSize
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
-/** F20, F11, F15: fire sider med sideprikker over en fast dock. */
+/** F20, F11, F15, F16: fem sider med sideprikker over en fast dock. */
 class HomePagesUiTest {
     @get:Rule
     val rule = createComposeRule()
@@ -35,26 +45,38 @@ class HomePagesUiTest {
     private val alfa = AppEntry("alfa/A#0", "Alfa")
     private var homeSignal by mutableIntStateOf(0)
 
-    private fun show() {
+    // dashboardCardCache er delt i processen: testens fokus-tal må ikke hænge ved i andre tests.
+    @Before @After
+    fun clearCardCache() = dashboardCardCache.clear()
+
+    private fun show(settings: Settings = Settings()) {
         rule.setContent {
             HomeScreen(
-                apps = splitApps(listOf(alfa), emptySet()).copy(favoriteSlots = mapOf(alfa.id to 0)),
+                apps = splitApps(listOf(alfa), emptySet()).copy(favoriteSlots = mapOf(alfa.id to 0), shortcutSlots = mapOf(4 to mapOf(alfa.id to 1))),
                 hintSeen = true,
                 onHintSeen = {}, onLaunch = {}, onSetHidden = { _, _ -> }, onSetFavorites = {},
                 onSetCategory = { _, _ -> }, onAppInfo = {}, onUninstall = {},
                 homeSignal = homeSignal,
+                focusOverride = FocusData(
+                    screenTimeMillis = 84 * 60 * 1000L,
+                    unlockCount = 12,
+                    hourlyBars = List(24) { HourlyBar(it, it * 60_000L) },
+                    topApps = List(3) { TopAppUsage("app$it", "App $it", 60_000L) },
+                ),
+                settings = settings,
             )
         }
     }
 
-    private fun assertOnlySelected(page: Int) = (0..3).forEach {
+    private fun assertOnlySelected(page: Int) = (0..4).forEach {
         if (it == page) rule.onNodeWithTag("pageDot$it").assertIsSelected() else rule.onNodeWithTag("pageDot$it").assertIsNotSelected()
     }
 
     @Test
-    fun startsOnTodayWithFourDots() {
+    fun startsOnTodayWithFiveDots() {
         show()
         rule.onNodeWithTag("page0").assertIsDisplayed()
+        rule.onNodeWithTag("pageDot5").assertDoesNotExist()
         assertOnlySelected(0)
     }
 
@@ -82,7 +104,7 @@ class HomePagesUiTest {
     @Test
     fun dotSizesMatchSpec() {
         show()
-        (0..3).forEach { i ->
+        (0..4).forEach { i ->
             rule.onNodeWithTag("pageDot$i")
                 .assertWidthIsAtLeast(DarkIOSize.TouchMin)
                 .assertHeightIsAtLeast(DarkIOSize.PageDotHitHeight)
@@ -102,6 +124,71 @@ class HomePagesUiTest {
         rule.waitForIdle()
         rule.onNodeWithTag("page0").assertIsDisplayed()
         assertOnlySelected(0)
+    }
+
+    private fun goTo(page: Int) {
+        rule.onNodeWithTag("pageDot$page").performClick()
+        rule.waitForIdle()
+    }
+
+    @Test
+    fun focusCardIsOnBalancePageAndNotOnToday() {
+        show()
+        rule.onNodeWithTag("focusCard").assertDoesNotExist()
+        goTo(4)
+        rule.onNodeWithTag("page4").assertIsDisplayed().assertTextEquals(context.getString(R.string.page_balance))
+        rule.onNodeWithTag("focusCard").assertIsDisplayed()
+        rule.onNodeWithTag("shortcuts_${alfa.id}").assertIsDisplayed()
+    }
+
+    @Test
+    fun swipeGoesFromMediaToBalanceAndBack() {
+        show()
+        goTo(3)
+        rule.onNodeWithTag("homePager").performTouchInput { swipeLeft() }
+        rule.waitForIdle()
+        assertOnlySelected(4)
+        rule.onNodeWithTag("focusCard").assertIsDisplayed()
+        rule.onNodeWithTag("homePager").performTouchInput { swipeRight() }
+        rule.waitForIdle()
+        assertOnlySelected(3)
+    }
+
+    @Test
+    fun homeResetsFromBalanceToFirstPage() {
+        show()
+        goTo(4)
+        homeSignal++
+        rule.waitForIdle()
+        rule.onNodeWithTag("page0").assertIsDisplayed()
+        assertOnlySelected(0)
+    }
+
+    @Test
+    fun balancePageKeepsLabelAndRowWhenFocusIsOff() {
+        show(Settings(cards = HomeCard.entries.toSet() - HomeCard.Focus))
+        goTo(4)
+        rule.onNodeWithTag("focusCard").assertDoesNotExist()
+        rule.onNodeWithTag("page4").assertIsDisplayed()
+        rule.onNodeWithTag("shortcuts").assertIsDisplayed()
+    }
+
+    @Test
+    fun focusDetailOpensAndClosesOnBalancePage() {
+        show()
+        goTo(4)
+        rule.onNodeWithTag("focusScreenTime", useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithTag("focusDifference", useUnmergedTree = true).assertDoesNotExist()
+        rule.onNodeWithTag("focusCard").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("focusDifference", useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithTag("focusDigitalWellbeingLink", useUnmergedTree = true).assertIsDisplayed()
+        // Det åbne kort er det højeste, siden kan vise: det må ikke dække sidens navn.
+        val cardBottom = rule.onNodeWithTag("focusCard").getUnclippedBoundsInRoot().bottom
+        assertTrue(cardBottom <= rule.onNodeWithTag("page4").getUnclippedBoundsInRoot().top)
+        rule.onNodeWithTag("focusCard").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("focusDifference", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test

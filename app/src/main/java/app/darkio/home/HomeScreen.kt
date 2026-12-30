@@ -66,6 +66,7 @@ import app.darkio.dashboard.CaloriesCard
 import app.darkio.dashboard.ClockCard
 import app.darkio.dashboard.DeviceCalendar
 import app.darkio.dashboard.FocusCard
+import app.darkio.dashboard.FocusData
 import app.darkio.dashboard.MediaPage
 import app.darkio.dashboard.NotificationCard
 import app.darkio.dashboard.StepsCard
@@ -75,6 +76,7 @@ import app.darkio.dashboard.sharedFocusUsageCache
 import app.darkio.data.AppCategory
 import app.darkio.data.AppEntry
 import app.darkio.data.AppLists
+import app.darkio.data.BALANCE_PAGE
 import app.darkio.data.BedtimeSummary
 import app.darkio.data.HomeCard
 import app.darkio.data.MEDIA_PAGE
@@ -144,6 +146,7 @@ fun HomeScreen(
     mediaOverride: MediaNow? = null,
     onGrantMediaAccess: (() -> Unit)? = null,
     onOpenClock: (() -> Unit)? = null,
+    focusOverride: FocusData? = null,
 ) {
     val context = LocalContext.current
     var resumeTick by remember { mutableIntStateOf(0) }
@@ -172,7 +175,7 @@ fun HomeScreen(
     }
     val effectiveBedtimeData = bedtimeDataOverride ?: bedtimeSummary ?: BedtimeSummary()
 
-    val pageLabels = listOf(R.string.page_today, R.string.page_training, R.string.page_build, R.string.page_media).map { stringResource(it) }
+    val pageLabels = listOf(R.string.page_today, R.string.page_training, R.string.page_build, R.string.page_media, R.string.page_balance).map { stringResource(it) }
     val pager = rememberPagerState { pageLabels.size }
     val scope = rememberCoroutineScope()
     // Hjem-knappen (ny MAIN/HOME-intent) vender altid tilbage til side 1.
@@ -344,7 +347,6 @@ fun HomeScreen(
                                         testEvents = calendarTestEvents,
                                         nowMillis = { now.toInstant().toEpochMilli() },
                                     )
-                                    if (HomeCard.Focus in settings.cards) FocusCard()
                                     if (HomeCard.Tip in settings.cards) NotificationCard(Modifier.testTag("card_Tip"), visible = p == pager.currentPage && !pagesCovered)
                                 }
                             }
@@ -394,6 +396,20 @@ fun HomeScreen(
                                 onGrantAccess = onGrantMediaAccess,
                                 lowerHalfTop = screenHeight / 2,
                             )
+                        } else if (p == BALANCE_PAGE) {
+                            Column(
+                                Modifier
+                                    .align(Alignment.TopCenter)
+                                    .testTag("homeCards")
+                                    .fillMaxWidth()
+                                    .padding(horizontal = DarkIOSpace.S5)
+                                    .padding(top = DarkIOSpace.TopInset),
+                            ) {
+                                if (HomeCard.Focus in settings.cards) FocusCard(
+                                    loadFocus = focusOverride?.let { data -> { data } },
+                                    hasPermission = focusOverride?.let { { true } },
+                                )
+                            }
                         }
                         // Fast plads over sideprikkerne; på glas, så den kan læses på lyse billeder (N8).
                         // Medier-siden har brug for pladsen nederst (F15) og viser sit eget navn øverst.

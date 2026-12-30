@@ -103,7 +103,7 @@ class FocusUiTest {
     }
 
     @Test
-    fun focusCardIsPresentOnHomeScreenPageZero() {
+    fun focusCardIsOnHomeScreenBalancePage() {
         val entry = AppEntry("app.darkio/app.darkio.MainActivity#0", "DarkIO")
         rule.setContent {
             HomeScreen(
@@ -118,10 +118,13 @@ class FocusUiTest {
                 onUninstall = {},
             )
         }
-        rule.onNodeWithTag("page0").assertIsDisplayed()
+        rule.onNodeWithTag("focusCard").assertDoesNotExist()
+        rule.onNodeWithTag("pageDot4").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("page4").assertIsDisplayed()
         val hasTitle = rule.onAllNodes(hasText(context.getString(R.string.focus_title))).fetchSemanticsNodes().isNotEmpty()
         val hasGrant = rule.onAllNodes(hasText(context.getString(R.string.focus_grant_access_title))).fetchSemanticsNodes().isNotEmpty()
-        assertTrue("Fokus-kortet skal være synligt på side 0", hasTitle || hasGrant)
+        assertTrue("Fokus-kortet skal være synligt på balance-siden", hasTitle || hasGrant)
     }
 
     @Test
