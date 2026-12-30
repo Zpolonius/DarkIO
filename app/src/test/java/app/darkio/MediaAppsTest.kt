@@ -46,7 +46,7 @@ class MediaAppsTest {
         val shortcuts = listOf(PageShortcut(0, "a", "A", 0, 1), PageShortcut(WORK_SHORTCUTS_PAGE, "b", "B", 0, 0))
         val lists = buildAppLists(listOf(a, b, c), listOf(AppChoice("b", "B", 0, hidden = true)), shortcuts, rows)
         assertEquals(listOf(c, a), lists.mediaApps)
-        assertEquals(5, PAGE_COUNT)
+        assertEquals(6, PAGE_COUNT)
         assertEquals(mapOf(a.id to 1), lists.shortcutSlots[0])
         assertEquals(mapOf(b.id to 0), lists.shortcutSlots[WORK_SHORTCUTS_PAGE])
         assertEquals(emptyMap<String, Int>(), lists.shortcutSlots[3])
