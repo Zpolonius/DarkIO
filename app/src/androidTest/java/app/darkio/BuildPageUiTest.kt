@@ -20,7 +20,6 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
@@ -154,7 +153,7 @@ class BuildPageUiTest {
     }
 
     @Test
-    fun aiCardsAreInBottomHalfAndButtonsAreAtLeast44dp() {
+    fun aiCardsAreRightBelowTipAndButtonsAreAtLeast44dp() {
         val s1 = AiShortcut("s1", "com.anthropic.claude", "Ny chat", isDynamic = false, rank = 0)
         val s2 = AiShortcut("s2", "com.anthropic.claude", "Søg", isDynamic = false, rank = 1)
 
@@ -172,15 +171,15 @@ class BuildPageUiTest {
             )
         }
 
-        val rootBounds = rule.onRoot().getUnclippedBoundsInRoot()
-        val middle = rootBounds.height / 2
-        val cardBounds = rule.onNodeWithTag("aiCard_${claude.id}").getUnclippedBoundsInRoot()
+        // AI-kortene ligger lige under tippet, og den ledige plads er nederst (F15, F20)
+        val tip = rule.onNodeWithTag("buildTipCard").getUnclippedBoundsInRoot()
+        val card = rule.onNodeWithTag("aiCard_${claude.id}").getUnclippedBoundsInRoot()
+        assertEquals("afstand fra tip til kort", DarkIOSpace.S2.value, (card.top - tip.bottom).value, 0.5f)
 
-        // AI-kort ligger i nederste halvdel (F15)
-        assertTrue(
-            "AI-kort (${cardBounds.top}) skal ligge i nederste halvdel (midte: $middle)",
-            cardBounds.top >= middle
-        )
+        // Navn og tid deler linje, så kortet fylder mindre
+        val name = rule.onNodeWithTag("aiAppName_${claude.id}", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val usage = rule.onNodeWithTag("aiUsage_${claude.id}", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue("tiden ($usage) skal stå til højre for navnet ($name)", usage.left >= name.right && usage.top < name.bottom)
 
         // Knapper mindst 44 dp (DarkIOSize.TouchMin)
         val buttonBounds = rule.onNodeWithTag("aiShortcut_s1").getUnclippedBoundsInRoot()
@@ -228,9 +227,7 @@ class BuildPageUiTest {
         }
         rule.onNodeWithTag("pageDot2").performClick()
         rule.waitForIdle()
-        // Under sidste kort ligger kun sidens bundmargen (S6).
-        val homeBottom = rule.onNodeWithTag("aiCard_${gemini.id}").getUnclippedBoundsInRoot().bottom
-        pageHeight = homeBottom + DarkIOSpace.S6
+        pageHeight = rule.onNodeWithTag("buildPage").getUnclippedBoundsInRoot().bottom
         rule.waitUntil(10_000) {
             rule.onAllNodesWithTag("tipTodayText", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() &&
                 rule.onAllNodesWithTag("aiShortcut_Claude1").fetchSemanticsNodes().isNotEmpty()
@@ -271,7 +268,7 @@ class BuildPageUiTest {
         rule.onNodeWithTag("pageDot2").performClick()
         rule.waitForIdle()
         // Start på et kort: det er dér, rulningen ellers ville tage swipet.
-        rule.onNodeWithTag("aiCard_${claude.id}").performTouchInput { swipeUp(startY = centerY, endY = centerY - 900f) }
+        rule.onNodeWithTag("aiCard_${gemini.id}").performTouchInput { swipeUp(startY = centerY, endY = centerY - 900f) }
         rule.onNodeWithTag("drawerGrid").assertIsDisplayed()
     }
 

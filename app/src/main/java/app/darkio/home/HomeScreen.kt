@@ -435,6 +435,7 @@ fun HomeScreen(
                             }
                         } else if (p == 2) {
                             BuildPage(
+                                modifier = Modifier.testTag("buildPage"),
                                 apps = apps.visible,
                                 onLaunch = onLaunch,
                                 visible = p == pager.currentPage && !pagesCovered,

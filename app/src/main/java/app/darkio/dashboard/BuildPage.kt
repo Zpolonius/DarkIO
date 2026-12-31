@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -52,7 +53,7 @@ import kotlinx.coroutines.launch
 /**
  * Side 3 ("byg"): Side for AI-apps (Claude, ChatGPT, Gemini).
  * Øverst: dagens tip.
- * Nederst: AI-kort for installerede AI-apps i fast rækkefølge.
+ * Lige under: AI-kort for installerede AI-apps i fast rækkefølge.
  */
 @Composable
 fun BuildPage(
@@ -109,49 +110,43 @@ fun BuildPage(
         // Øverste zone (læsezonen): dagens tip
         TipCard(Modifier.testTag("buildTipCard"), visible = visible)
 
-        // Nederste zone (tommelfingerzonen): AI-apps kort (F15)
-        Box(
+        // AI-kortene lige under tippet; den ledige plads samles nederst.
+        // Kun når kortene ikke kan være der (stor skrift), rulles de; ellers går lodrette swipes til hjemskærmen.
+        val scroll = rememberScrollState()
+        Column(
             Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .padding(top = DarkIOSpace.S2),
-            contentAlignment = Alignment.BottomCenter,
+                .padding(top = DarkIOSpace.S2)
+                .verticalScroll(scroll, enabled = scroll.maxValue in 1 until Int.MAX_VALUE)
+                .testTag("aiCards"),
+            verticalArrangement = Arrangement.spacedBy(DarkIOSpace.S2),
         ) {
-            // Kun når kortene ikke kan være der (stor skrift), rulles de; ellers går lodrette swipes til hjemskærmen.
-            val scroll = rememberScrollState()
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(scroll, enabled = scroll.maxValue in 1 until Int.MAX_VALUE)
-                    .testTag("aiCards"),
-                verticalArrangement = Arrangement.spacedBy(DarkIOSpace.S2),
-            ) {
-                if (installedAiApps.isEmpty()) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = DarkIOSpace.S4),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        BasicText(
-                            stringResource(R.string.ai_empty),
-                            style = DarkIOType.Data.copy(color = DarkIOColors.InkMuted),
-                            modifier = Modifier.testTag("aiEmptyState"),
-                        )
-                    }
-                } else {
-                    for (card in cards) {
-                        AiAppCard(
-                            card = card,
-                            hasUsageAccess = hasAccess,
-                            onLaunch = onLaunch,
-                            onStartShortcut = actualStartShortcut,
-                            onGrantAccess = actualGrantAccess,
-                            nowInstant = nowInstant,
-                            zoneId = zoneId,
-                            formatDuration = formatDuration,
-                        )
-                    }
+            if (installedAiApps.isEmpty()) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = DarkIOSpace.S4),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    BasicText(
+                        stringResource(R.string.ai_empty),
+                        style = DarkIOType.Data.copy(color = DarkIOColors.InkMuted),
+                        modifier = Modifier.testTag("aiEmptyState"),
+                    )
+                }
+            } else {
+                for (card in cards) {
+                    AiAppCard(
+                        card = card,
+                        hasUsageAccess = hasAccess,
+                        onLaunch = onLaunch,
+                        onStartShortcut = actualStartShortcut,
+                        onGrantAccess = actualGrantAccess,
+                        nowInstant = nowInstant,
+                        zoneId = zoneId,
+                        formatDuration = formatDuration,
+                    )
                 }
             }
         }
@@ -190,19 +185,6 @@ private fun AiAppCard(
             AppIcon(app, size = DarkIOSize.IconTileSm)
             Spacer(Modifier.width(DarkIOSpace.S3))
             Column(Modifier.weight(1f)) {
-                BasicText(
-                    app.label,
-                    style = DarkIOType.Item.copy(color = DarkIOColors.Ink),
-                    modifier = Modifier.testTag("aiAppName_${app.id}"),
-                )
-                val convoText = card.latestConversation ?: stringResource(R.string.ai_no_conversations)
-                BasicText(
-                    convoText,
-                    style = DarkIOType.Body.copy(color = DarkIOColors.InkSoft),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.testTag("aiLatestConvo_${app.id}"),
-                )
                 val usageText = formatLastUsedAndToday(
                     card.lastTimeUsedMillis,
                     card.todayUsageMillis,
@@ -215,17 +197,37 @@ private fun AiAppCard(
                     todayFormat = stringResource(R.string.ai_last_used_today),
                     formatDuration = formatDuration,
                 )
+                // Navn og tid deler linje; med stor skrift ombrydes tiden til sin egen linje i stedet for at blive klippet.
+                FlowRow(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    BasicText(
+                        app.label,
+                        style = DarkIOType.Item.copy(color = DarkIOColors.Ink),
+                        modifier = Modifier.testTag("aiAppName_${app.id}"),
+                    )
+                    BasicText(
+                        usageText,
+                        style = DarkIOType.Data.copy(
+                            color = if (!hasUsageAccess) DarkIOColors.Accent else DarkIOColors.InkMuted,
+                        ),
+                        modifier = Modifier
+                            .testTag("aiUsage_${app.id}")
+                            .let {
+                                if (!hasUsageAccess) it.clickable(role = Role.Button, onClick = onGrantAccess)
+                                else it
+                            },
+                    )
+                }
+                val convoText = card.latestConversation ?: stringResource(R.string.ai_no_conversations)
                 BasicText(
-                    usageText,
-                    style = DarkIOType.Data.copy(
-                        color = if (!hasUsageAccess) DarkIOColors.Accent else DarkIOColors.InkMuted,
-                    ),
-                    modifier = Modifier
-                        .testTag("aiUsage_${app.id}")
-                        .let {
-                            if (!hasUsageAccess) it.clickable(role = Role.Button, onClick = onGrantAccess)
-                            else it
-                        },
+                    convoText,
+                    style = DarkIOType.Body.copy(color = DarkIOColors.InkSoft),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag("aiLatestConvo_${app.id}"),
                 )
             }
         }
