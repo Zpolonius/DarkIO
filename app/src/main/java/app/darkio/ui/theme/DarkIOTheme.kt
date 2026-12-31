@@ -82,6 +82,8 @@ object DarkIOSize {
     val FieldHeight = 56.dp
     /** Skuffens største højde som andel af skærmen (F7). */
     const val DrawerMaxFraction = 0.7f
+    /** Afspilningsknappernes samlede bredde som andel af medier-sidens indhold (F25). */
+    const val MediaControlsFraction = 0.6f
     val GripWidth = 40.dp
     val GripHeight = 4.dp
     val GlyphStroke = 1.9.dp

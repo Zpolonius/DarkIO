@@ -82,10 +82,11 @@ class TokensTest {
     }
 
     @Test
-    fun drawerMaxFractionMatchesToken() {
+    fun fractionsMatchTokens() {
         val tokens = Regex(""""name":\s*"([a-z-]+)",\s*"value":\s*"([^"]+)"""")
             .findAll(json.readText()).associate { it.groupValues[1] to it.groupValues[2] }
         assertEquals(tokens.getValue("drawer-max-fraction").toFloat(), DarkIOSize.DrawerMaxFraction, 0.0001f)
+        assertEquals(tokens.getValue("media-controls-fraction").toFloat(), DarkIOSize.MediaControlsFraction, 0.0001f)
     }
 
     @Test
