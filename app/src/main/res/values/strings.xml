@@ -157,7 +157,11 @@
     <string name="card_error">err: kunne ikke hente</string>
     <string name="card_retry">prøv igen</string>
     <string name="card_grant_access">giv adgang</string>
-    <string name="focus_title">fokus</string>
+    <string name="focus_screen_time">skærmtid</string>
+    <string name="focus_week_title">seneste 7 dage</string>
+    <string name="focus_week_average">snit %1$s</string>
+    <string name="focus_week_no_data">ingen data</string>
+    <string name="focus_show_screen_time">vis skærmtid</string>
     <string name="focus_grant_access_title">Giv adgang til brugsdata</string>
     <string name="focus_grant_access_explanation">Viser skærmtid og antal oplåsninger. Brugsdata bliver på telefonen.</string>
     <string name="focus_digital_wellbeing">Digital Wellbeing ↗</string>
@@ -165,8 +169,8 @@
     <string name="duration_hours">%1$d t</string>
     <string name="duration_minutes">%1$d m</string>
     <plurals name="focus_unlocks">
-        <item quantity="one">%1$d oplåsning</item>
-        <item quantity="other">%1$d oplåsninger</item>
+        <item quantity="one">oplåsning</item>
+        <item quantity="other">oplåsninger</item>
     </plurals>
     <string name="focus_diff_same">%1$s mod i går</string>
     <string name="focus_diff_decrease">↓ %1$s mod i går</string>

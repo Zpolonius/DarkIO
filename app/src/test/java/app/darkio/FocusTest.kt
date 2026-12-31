@@ -3,6 +3,7 @@ package app.darkio
 import android.app.usage.UsageEvents
 import app.darkio.dashboard.CardState
 import app.darkio.dashboard.FocusData
+import app.darkio.dashboard.FocusDay
 import app.darkio.dashboard.FocusUsageEvent
 import app.darkio.dashboard.FocusUsageMemoryCache
 import app.darkio.dashboard.calculateFocusData
@@ -13,7 +14,9 @@ import app.darkio.dashboard.formatScreenTime
 import app.darkio.dashboard.formatYesterdayDifference
 import app.darkio.dashboard.loadFocusCardState
 import app.darkio.dashboard.queryFocusDataWithSource
-import app.darkio.dashboard.yesterdayFocusTimeRange
+import app.darkio.dashboard.weekAverageMillis
+import app.darkio.dashboard.focusDayRange
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -224,9 +227,8 @@ class FocusTest {
     }
 
     @Test
-    fun yesterdayFocusTimeRangeCoversFullYesterdayMidnightToMidnight() {
-        val now = instant(16, 14, 30)
-        val (startYesterday, endYesterday) = yesterdayFocusTimeRange(now, zone)
+    fun focusDayRangeCoversFullDayMidnightToMidnight() {
+        val (startYesterday, endYesterday) = focusDayRange(LocalDate.of(2026, 11, 15), zone)
         assertEquals(instant(15, 0), startYesterday)
         assertEquals(instant(16, 0), endYesterday)
     }
@@ -382,6 +384,8 @@ class FocusTest {
         val nov17Start = instant(17, 0).toEpochMilli()
 
         val events = listOf(
+            // I forgårs (14. nov), så 15. nov er en hel dag
+            FocusUsageEvent(instant(14, 10, 0).toEpochMilli(), UsageEvents.Event.KEYGUARD_HIDDEN),
             // I går (15. nov): 20 min + 1 oplåsning
             FocusUsageEvent(instant(15, 10, 0).toEpochMilli(), UsageEvents.Event.KEYGUARD_HIDDEN),
             FocusUsageEvent(instant(15, 10, 0).toEpochMilli(), UsageEvents.Event.ACTIVITY_RESUMED, "app.a"),
@@ -402,94 +406,66 @@ class FocusTest {
             events.filter { it.timestampMillis in startMs..endMs }
         }
 
-        // 1. opslag kl. 10:00 (16. nov): henter gårsdagen én gang + i dag
+        // 1. opslag kl. 10:00 (16. nov): henter de tidligere dage én gang (6 viste + 1 ekstra) + i dag
         val t1 = instant(16, 10, 0)
-        val d1 = queryFocusDataWithSource(t1, zone, "app.darkio", includeDetails = false, cache = cache, queryEvents = source)
+        val d1 = queryFocusDataWithSource(t1, zone, "app.darkio", cache = cache, queryEvents = source)
         assertEquals(20 * 60_000L, d1.yesterdayScreenTimeMillis)
         assertEquals(15 * 60_000L, d1.screenTimeMillis)
         assertEquals(1, d1.unlockCount)
-        assertEquals(listOf(nov15Start to nov16Start, nov16Start to t1.toEpochMilli()), queriedRanges)
+        assertEquals(8, queriedRanges.size)
+        assertEquals((9..15).map { instant(it, 0).toEpochMilli() to instant(it + 1, 0).toEpochMilli() }, queriedRanges.take(7))
+        assertEquals(nov16Start to t1.toEpochMilli(), queriedRanges[7])
 
         // 2. opslag kl. 10:01 (minut-opdatering): henter KUN i dag (app.b åben i 30s indtil kl. 10:01)
         val t2 = instant(16, 10, 1)
-        val d2 = queryFocusDataWithSource(t2, zone, "app.darkio", includeDetails = false, cache = cache, queryEvents = source)
+        val d2 = queryFocusDataWithSource(t2, zone, "app.darkio", cache = cache, queryEvents = source)
         assertEquals(20 * 60_000L, d2.yesterdayScreenTimeMillis)
         assertEquals(15 * 60_000L + 30_000L, d2.screenTimeMillis)
-        assertEquals(3, queriedRanges.size)
-        assertEquals(nov16Start to t2.toEpochMilli(), queriedRanges[2])
+        assertEquals(9, queriedRanges.size)
+        assertEquals(nov16Start to t2.toEpochMilli(), queriedRanges[8])
 
         // 3. opslag kl. 10:02 (minut-opdatering): henter KUN i dag
         val t3 = instant(16, 10, 2)
-        val d3 = queryFocusDataWithSource(t3, zone, "app.darkio", includeDetails = false, cache = cache, queryEvents = source)
+        val d3 = queryFocusDataWithSource(t3, zone, "app.darkio", cache = cache, queryEvents = source)
         assertEquals(20 * 60_000L, d3.yesterdayScreenTimeMillis)
         assertEquals(16 * 60_000L, d3.screenTimeMillis)
-        assertEquals(4, queriedRanges.size)
-        assertEquals(nov16Start to t3.toEpochMilli(), queriedRanges[3])
+        assertEquals(10, queriedRanges.size)
+        assertEquals(nov16Start to t3.toEpochMilli(), queriedRanges[9])
 
-        // 4. opslag efter midnat (17. nov kl. 00:01): ny dato -> gårsdagen (16. nov) hentes én gang
+        // 4. opslag efter midnat (17. nov kl. 00:01): ny dato -> de tidligere dage hentes igen én gang
         val t4 = instant(17, 0, 1)
-        val d4 = queryFocusDataWithSource(t4, zone, "app.darkio", includeDetails = false, cache = cache, queryEvents = source)
+        val d4 = queryFocusDataWithSource(t4, zone, "app.darkio", cache = cache, queryEvents = source)
         assertEquals(16 * 60_000L, d4.yesterdayScreenTimeMillis)
         assertEquals(30_000L, d4.screenTimeMillis)
-        assertEquals(6, queriedRanges.size)
-        assertEquals(nov16Start to nov17Start, queriedRanges[4])
-        assertEquals(nov17Start to t4.toEpochMilli(), queriedRanges[5])
+        assertEquals(18, queriedRanges.size)
+        assertEquals(nov16Start to nov17Start, queriedRanges[16])
+        assertEquals(nov17Start to t4.toEpochMilli(), queriedRanges[17])
 
-        // 5. opslag kl. 00:02 (17. nov): gårsdagen er nu cachet for den nye dato
+        // 5. opslag kl. 00:02 (17. nov): de tidligere dage er nu cachet for den nye dato
         val t5 = instant(17, 0, 2)
-        queryFocusDataWithSource(t5, zone, "app.darkio", includeDetails = false, cache = cache, queryEvents = source)
-        assertEquals(7, queriedRanges.size)
-        assertEquals(nov17Start to t5.toEpochMilli(), queriedRanges[6])
+        queryFocusDataWithSource(t5, zone, "app.darkio", cache = cache, queryEvents = source)
+        assertEquals(19, queriedRanges.size)
+        assertEquals(nov17Start to t5.toEpochMilli(), queriedRanges[18])
     }
 
     @Test
-    fun compactFocusQuerySkipsHourlyBarsTopAppsAndLabelResolution() = runTest {
+    fun focusQueryAlwaysHasDetailsAndReusesTodaysEventsWithinTheMinute() = runTest {
         val cache = FocusUsageMemoryCache()
-        val queriedRanges = mutableListOf<Pair<Long, Long>>()
-        var labelLookups = 0
-
-        val events = listOf(
-            FocusUsageEvent(instant(16, 9, 0).toEpochMilli(), UsageEvents.Event.KEYGUARD_HIDDEN),
-            FocusUsageEvent(instant(16, 9, 0).toEpochMilli(), UsageEvents.Event.ACTIVITY_RESUMED, "app.browser"),
-            FocusUsageEvent(instant(16, 9, 30).toEpochMilli(), UsageEvents.Event.ACTIVITY_PAUSED, "app.browser"),
-        )
+        var todayQueries = 0
+        val events = session(instant(16, 9, 0), instant(16, 9, 30), "app.browser")
         val source: suspend (Long, Long) -> List<FocusUsageEvent> = { startMs, endMs ->
-            queriedRanges.add(startMs to endMs)
+            if (startMs == instant(16, 0).toEpochMilli()) todayQueries++
             events.filter { it.timestampMillis in startMs..endMs }
         }
 
-        // Kompakt visning (expanded = false): tomme detaljer og ingen label-opslag
-        val compact = queryFocusDataWithSource(
-            now = instant(16, 10, 0, 10),
-            zoneId = zone,
-            excludedPackage = "app.darkio",
-            includeDetails = false,
-            cache = cache,
-            queryEvents = source,
-            resolveLabel = { labelLookups++; "Browser" },
-        )
-        assertEquals(30 * 60_000L, compact.screenTimeMillis)
-        assertEquals(1, compact.unlockCount)
-        assertTrue(compact.hourlyBars.isEmpty())
-        assertTrue(compact.topApps.isEmpty())
-        assertEquals(0, labelLookups)
-
-        // Detaljevisning åbnes i samme minut: genbruger dagens hændelser og slår labels op
-        val expanded = queryFocusDataWithSource(
-            now = instant(16, 10, 0, 20),
-            zoneId = zone,
-            excludedPackage = "app.darkio",
-            includeDetails = true,
-            cache = cache,
-            queryEvents = source,
-            resolveLabel = { labelLookups++; "Browser" },
-        )
-        assertEquals(2, queriedRanges.size)
-        assertEquals(24, expanded.hourlyBars.size)
-        assertEquals(30 * 60_000L, expanded.hourlyBars[9].durationMillis)
-        assertEquals(1, expanded.topApps.size)
-        assertEquals("Browser", expanded.topApps[0].appLabel)
-        assertEquals(1, labelLookups)
+        for (second in listOf(10, 20)) {
+            val data = queryFocusDataWithSource(instant(16, 10, 0, second), zone, "app.darkio", cache = cache, queryEvents = source, resolveLabel = { "Browser" })
+            assertEquals(30 * 60_000L, data.screenTimeMillis)
+            assertEquals(24, data.hourlyBars.size)
+            assertEquals(30 * 60_000L, data.hourlyBars[9].durationMillis)
+            assertEquals(listOf("Browser"), data.topApps.map { it.appLabel })
+        }
+        assertEquals(1, todayQueries)
     }
 
     @Test
@@ -505,5 +481,120 @@ class FocusTest {
         )
         assertEquals("↓ 20 m vs yesterday", diff.text)
         assertTrue(diff.isDecrease)
+    }
+
+    private fun session(from: Instant, to: Instant, pkg: String = "app.a") = listOf(
+        FocusUsageEvent(from.toEpochMilli(), UsageEvents.Event.ACTIVITY_RESUMED, pkg),
+        FocusUsageEvent(to.toEpochMilli(), UsageEvents.Event.ACTIVITY_PAUSED, pkg),
+    )
+
+    private suspend fun focusData(events: List<FocusUsageEvent>, now: Instant, z: ZoneId = zone) =
+        queryFocusDataWithSource(now, z, "app.darkio", cache = FocusUsageMemoryCache(), queryEvents = { from, to ->
+            events.filter { it.timestampMillis >= from && it.timestampMillis < to }
+        })
+
+    @Test
+    fun weekIsTodayAndSixDaysBeforeWithMidnightCrossingSplit() = runTest {
+        // En hændelse hver dag fra 9. (dagen før ugen), og en session hen over midnat 12.-13.
+        val events = (9..16).map { FocusUsageEvent(instant(it, 8).toEpochMilli(), UsageEvents.Event.KEYGUARD_HIDDEN) } +
+            session(instant(10, 9), instant(10, 10)) +
+            session(instant(12, 23, 40), instant(13, 0, 15))
+        val week = focusData(events, instant(16, 12)).week
+        assertEquals((10..16).map { LocalDate.of(2026, 11, it) }, week.map { it.date })
+        assertEquals(listOf(60L, 0L, 20L, 15L, 0L, 0L, 0L), week.map { it.screenTimeMillis?.div(60_000L) })
+    }
+
+    @Test
+    fun weekFollowsCalendarDaysOn23And25HourDays() = runTest {
+        for ((month, dayOfMonth, hours) in listOf(Triple(3, 29, 23L), Triple(10, 25, 25L))) {
+            val date = LocalDate.of(2026, month, dayOfMonth)
+            val start = date.atStartOfDay(cphZone).toInstant()
+            val next = date.plusDays(1).atStartOfDay(cphZone).toInstant()
+            val marker = (-7L..2L).map {
+                FocusUsageEvent(date.plusDays(it).atTime(12, 0).atZone(cphZone).toInstant().toEpochMilli(), UsageEvents.Event.KEYGUARD_HIDDEN)
+            }
+            // Skærmen tændt fra midnat til midnat på skiftedagen.
+            val data = focusData(marker + session(start, next), date.plusDays(2).atTime(13, 0).atZone(cphZone).toInstant(), cphZone)
+            assertEquals(hours * 3_600_000L, data.week.single { it.date == date }.screenTimeMillis)
+            assertEquals(0L, data.week.single { it.date == date.plusDays(1) }.screenTimeMillis)
+        }
+    }
+
+    @Test
+    fun daysWithoutEventsAndTheFirstRetainedDayHaveNoData() = runTest {
+        // Hændelserne begynder midt på den 12.: dagen er afskåret, og den løse PAUSED må ikke tælle fra midnat.
+        val events = listOf(FocusUsageEvent(instant(12, 14).toEpochMilli(), UsageEvents.Event.ACTIVITY_PAUSED, "app.a")) +
+            session(instant(13, 9), instant(13, 10)) +
+            session(instant(15, 9), instant(15, 9, 30))
+        val data = focusData(events, instant(16, 12))
+        assertEquals(listOf(null, null, null, 60L, null, 30L, 0L), data.week.map { it.screenTimeMillis?.div(60_000L) })
+        // 14. var telefonen slukket; den 15. er stadig hel, fordi der er ældre hændelser.
+        assertEquals(30 * 60_000L, data.yesterdayScreenTimeMillis)
+    }
+
+    @Test
+    fun weekAverageCountsOnlyCompletedDaysWithData() {
+        fun week(vararg minutes: Long?) = minutes.mapIndexed { i, m -> FocusDay(LocalDate.of(2026, 11, 10 + i), m?.times(60_000L)) }
+        assertEquals(40 * 60_000L, weekAverageMillis(week(null, 60L, null, 0L, null, 60L, 500L)))
+        assertEquals(null, weekAverageMillis(week(null, null, null, null, null, null, 500L)))
+        assertEquals(null, weekAverageMillis(emptyList()))
+    }
+
+    @Test
+    fun todayBarEqualsScreenTimeAndDarkIoIsNotCounted() = runTest {
+        val events = (9..16).map { FocusUsageEvent(instant(it, 8).toEpochMilli(), UsageEvents.Event.KEYGUARD_HIDDEN) } +
+            session(instant(15, 9), instant(15, 9, 10)) +
+            session(instant(15, 10), instant(15, 11), "app.darkio") +
+            session(instant(16, 9), instant(16, 9, 20)) +
+            session(instant(16, 10), instant(16, 11), "app.darkio")
+        val data = focusData(events, instant(16, 12))
+        assertEquals(20 * 60_000L, data.screenTimeMillis)
+        assertEquals(data.screenTimeMillis, data.week.last().screenTimeMillis)
+        assertEquals(10 * 60_000L, data.week[5].screenTimeMillis)
+        assertEquals(10 * 60_000L, data.yesterdayScreenTimeMillis)
+    }
+
+    @Test
+    fun failureMidwayThroughThePastDaysIsNotCached() = runTest {
+        val cache = FocusUsageMemoryCache()
+        val events = (9..16).flatMap { session(instant(it, 9), instant(it, 9, 30)) }
+        var queries = 0
+        val source: suspend (Long, Long) -> List<FocusUsageEvent> = { from, to ->
+            if (++queries == 4) throw IllegalStateException("query failed")
+            events.filter { it.timestampMillis >= from && it.timestampMillis < to }
+        }
+        suspend fun load() = loadFocusCardState({ true }) { queryFocusDataWithSource(instant(16, 12), zone, "app.darkio", cache = cache, queryEvents = source) }
+        assertEquals(CardState.Error, load())
+        val data = (load() as CardState.Content).value
+        assertEquals(List(7) { 30 * 60_000L }, data.week.map { it.screenTimeMillis })
+    }
+
+    @Test
+    fun timeWhileTheDeviceIsOffIsNotScreenTime() = runTest {
+        val events = listOf(
+            FocusUsageEvent(instant(16, 8).toEpochMilli(), UsageEvents.Event.ACTIVITY_RESUMED, "app.a"),
+            FocusUsageEvent(instant(16, 8, 10).toEpochMilli(), UsageEvents.Event.DEVICE_SHUTDOWN, "android"),
+            FocusUsageEvent(instant(16, 11).toEpochMilli(), UsageEvents.Event.DEVICE_STARTUP, "android"),
+        ) + session(instant(16, 11, 5), instant(16, 11, 10))
+        assertEquals(15 * 60_000L, focusData(events, instant(16, 12)).screenTimeMillis)
+    }
+
+    @Test
+    fun appsUnderOneMinuteAreNotInTopApps() = runTest {
+        val events = session(instant(16, 8), instant(16, 8, 1), "app.b") + session(instant(16, 9), instant(16, 9, 0, 59), "app.c")
+        assertEquals(listOf("app.b"), focusData(events, instant(16, 12)).topApps.map { it.packageName })
+    }
+
+    @Test
+    fun daysWithoutAnyEventsAreNotCached() = runTest {
+        // Ryger adgangen midt i en hentning, svarer Android tomt; det må ikke blive hængende resten af dagen.
+        val cache = FocusUsageMemoryCache()
+        var events = emptyList<FocusUsageEvent>()
+        suspend fun week() = queryFocusDataWithSource(instant(16, 12), zone, "app.darkio", cache = cache, queryEvents = { from, to ->
+            events.filter { it.timestampMillis >= from && it.timestampMillis < to }
+        }).week.dropLast(1).map { it.screenTimeMillis }
+        assertEquals(List(6) { null }, week())
+        events = (9..15).flatMap { session(instant(it, 9), instant(it, 9, 30)) }
+        assertEquals(List(6) { 30 * 60_000L }, week())
     }
 }
