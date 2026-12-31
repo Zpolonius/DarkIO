@@ -230,7 +230,7 @@ private fun MediaPageBottom(
             NowPlaying.NoAccess -> PillButton("mediaGrant", Modifier.fillMaxWidth(), { if (onGrantAccess != null) onGrantAccess() else openMediaAccessSettings(context) }) {
                 BasicText(stringResource(R.string.media_grant_access), style = DarkIOType.Button.copy(color = DarkIOColors.Ink))
             }
-            is NowPlaying.Playing -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(DarkIOSpace.S2)) {
+            is NowPlaying.Playing -> Row(Modifier.align(Alignment.CenterHorizontally).fillMaxWidth(DarkIOSize.MediaControlsFraction), horizontalArrangement = Arrangement.spacedBy(DarkIOSpace.S2)) {
                 val button = Modifier.weight(1f).heightIn(min = DarkIOSize.TouchTarget)
                 MediaButton(MediaGlyph.PREVIOUS, "mediaPrev", button) { control { skipToPrevious() } }
                 MediaButton(if (state.isPlaying) MediaGlyph.PAUSE else MediaGlyph.PLAY, "mediaPlayPause", button) {

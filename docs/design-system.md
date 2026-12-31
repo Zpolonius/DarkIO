@@ -60,7 +60,7 @@ Andre bevægelser holdes korte: 150–200 ms til skuffen og bundark, ingen fjedr
 
 Hjemskærmen har fem sider, og i arbejdstiden en sjette, med hver sit fokus: **i dag** (ur, aftale, seneste notifikation), **træning** (dagens pas, ugen, skridt, forbrændt), **byg** (AI-apps: Claude, ChatGPT og Gemini med seneste samtale, sidst brugt og genveje; dagens tip øverst), **medier** („spiller nu“ og dine medie-apps), **balance** (fokus: skærmtid og oplåsninger, og Pomodoro) og, kun i arbejdstiden, **arbejde** (arbejdsaftale, egne genveje og Fyraften). Medier-siden viser ikke sit navn øverst (kun prikkens TalkBack-label); tryk på „spiller nu“-kortet åbner afspilleren.
 
-- Nederst på alle sider undtagen byg, i samme rækkefølge: sideprikker, en række med 4 genveje der hører til siden, en fast dock med 4 favoritter (`surface-glass`, `radius-xl`-agtigt 24px hjørne) og søgefeltet. På side 3 (byg) skjules genvejsrækken, så der er plads til AI-kortene i tommelfingerzonen.
+- Nederst på alle sider undtagen byg, i samme rækkefølge: sideprikker, en række med 4 genveje der hører til siden, en fast dock med 4 favoritter (`surface-glass`, `radius-xl`-agtigt 24px hjørne) og søgefeltet. På side 3 (byg) skjules genvejsrækken, så der er plads til AI-kortene. De ligger lige under dagens tip, og den ledige plads samles nederst; appens navn og tiden deler linje, og tiden får sin egen linje, når skriften er for stor.
 - Docken og søgefeltet flytter sig aldrig. Kun genvejsrækken og indholdet over den skifter.
 - Sideprikker: aktiv side er en 20 × 6 pille i `accent`, andre er 6 × 6 i `line-strong`; hver prik har en 44 × 44 trykflade.
 - Notifikationskortet på side 1 er én trykflade (som urkortet): et tryk åbner notifikationen som i Androids panel, ellers kildeappen; TalkBack siger „Åbn notifikation fra <app>“. Langt tryk åbner Indstillinger.
@@ -105,7 +105,7 @@ Hjemskærmen viser brugerens egen baggrund, fx et familiebillede. Android tegner
 
 ## Ikonografi
 
-- Stregikoner på et 24-gitter: `glyph-stroke` 1.9, runde ender og hjørner, ingen fyld. Det gælder også medieknapperne (forrige, afspil, pause, næste).
+- Stregikoner på et 24-gitter: `glyph-stroke` 1.9, runde ender og hjørner, ingen fyld. Det gælder også medieknapperne (forrige, afspil, pause, næste), som tilsammen fylder 60 % af bredden (`media-controls-fraction`) og står centreret.
 - I et ikonfelt: `bg`-farvet glyf på en `pastel-*` flade med `radius-lg`.
 - I baren og menuer: `ink-muted` glyf, eller `bg` på `accent`, når den er valgt.
 - De rigtige app-ikoner kommer fra telefonen (adaptive icons) og beskæres til `radius-lg`. Pastel-felterne i mockups er kun pladsholdere.
