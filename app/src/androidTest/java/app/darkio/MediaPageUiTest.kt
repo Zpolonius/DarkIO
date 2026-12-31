@@ -177,12 +177,12 @@ class MediaPageUiTest {
         listOf("mediaPrev", "mediaPlayPause", "mediaNext").forEach {
             rule.onNodeWithTag(it).assertHeightIsAtLeast(DarkIOSize.TouchTarget).assertWidthIsAtLeast(DarkIOSize.TouchTarget)
         }
-        // Knapperne fylder kun 60 % af indholdets bredde og står midt på siden.
+        // Knapperne fylder kun 60 % af indholdets bredde og står i venstre side.
         val content = rule.onNodeWithTag("mediaApps").getUnclippedBoundsInRoot()
         val left = rule.onNodeWithTag("mediaPrev").getUnclippedBoundsInRoot().left
         val right = rule.onNodeWithTag("mediaNext").getUnclippedBoundsInRoot().right
         assertEquals(0.6f, (right - left) / (content.right - content.left), 0.01f)
-        assertEquals((content.left + content.right).value / 2, (left + right).value / 2, 1f)
+        assertEquals(content.left.value, left.value, 0.5f)
     }
 
     @Test
