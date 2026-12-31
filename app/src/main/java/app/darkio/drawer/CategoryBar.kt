@@ -37,7 +37,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import app.darkio.data.AppCategory
+import app.darkio.R
 import app.darkio.data.Category
+import app.darkio.data.MOST_USED_ID
 import app.darkio.ui.theme.DarkIOColors
 import app.darkio.ui.theme.DarkIOShapes
 import app.darkio.ui.theme.DarkIOSize
@@ -48,11 +50,17 @@ fun categoryName(category: Category): String =
     category.name ?: stringResource(AppCategory.entries.first { it.slug == category.id }.labelRes)
 
 /**
- * Bundbar i skuffen med "alle" og brugerens kategorier (mindst 48 dp trykflade). Ikonerne fordeles over bredden; er der ikke
- * plads til dem alle, rulles baren vandret, så den valgte er synlig. [selectedId] er "alle" eller et kategori-id.
+ * Bundbar i skuffen med "alle", eventuelt "mest brugte" lige efter, og brugerens kategorier (mindst 48 dp trykflade). Ikonerne fordeles over bredden; er der ikke
+ * plads til dem alle, rulles baren vandret, så den valgte er synlig. [selectedId] er "alle", [MOST_USED_ID] eller et kategori-id.
  */
 @Composable
-fun CategoryBar(categories: List<Category>, selectedId: String, onSelectCategory: (String) -> Unit, modifier: Modifier = Modifier) {
+fun CategoryBar(
+    categories: List<Category>,
+    selectedId: String,
+    onSelectCategory: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    showMostUsed: Boolean = false,
+) {
     BoxWithConstraints(modifier.fillMaxWidth()) {
         Row(
             Modifier.horizontalScroll(rememberScrollState()).widthIn(min = maxWidth).height(DarkIOSize.TouchTarget),
@@ -60,6 +68,11 @@ fun CategoryBar(categories: List<Category>, selectedId: String, onSelectCategory
             Alignment.CenterVertically,
         ) {
             CategoryTab(AppCategory.ALL, stringResource(AppCategory.ALL.labelRes), selectedId == AppCategory.ALL.slug) { onSelectCategory(AppCategory.ALL.slug) }
+            if (showMostUsed) {
+                key(MOST_USED_ID) {
+                    CategoryTab(null, stringResource(R.string.category_most_used), selectedId == MOST_USED_ID, mostUsed = true) { onSelectCategory(MOST_USED_ID) }
+                }
+            }
             categories.forEach { category ->
                 key(category.id) {
                     val icon = AppCategory.entries.firstOrNull { it.slug == category.id }
@@ -71,7 +84,7 @@ fun CategoryBar(categories: List<Category>, selectedId: String, onSelectCategory
 }
 
 @Composable
-private fun CategoryTab(icon: AppCategory?, description: String, sel: Boolean, onClick: () -> Unit) {
+private fun CategoryTab(icon: AppCategory?, description: String, sel: Boolean, mostUsed: Boolean = false, onClick: () -> Unit) {
     val requester = remember { BringIntoViewRequester() }
     LaunchedEffect(sel) { if (sel) requester.bringIntoView() }
     Box(
@@ -80,18 +93,26 @@ private fun CategoryTab(icon: AppCategory?, description: String, sel: Boolean, o
             .clickable(role = Role.Tab, onClick = onClick)
             .semantics { contentDescription = description; selected = sel },
         Alignment.Center,
-    ) { CategoryIcon(icon, tint = if (sel) DarkIOColors.Bg else DarkIOColors.InkMuted) }
+    ) { CategoryIcon(icon, tint = if (sel) DarkIOColors.Bg else DarkIOColors.InkMuted, mostUsed = mostUsed) }
 }
 
-/** Stregikoner på et 24-gitter med glyph-stroke 1.9, runde ender og hjørner, ingen fyld. null = brugerens egne kategorier (et mærkat). */
+/** Stregikoner på et 24-gitter med glyph-stroke 1.9, runde ender og hjørner, ingen fyld. null = brugerens egne kategorier (et mærkat); [mostUsed] = "mest brugte" (en stjerne). */
 @Composable
-fun CategoryIcon(category: AppCategory?, tint: Color, modifier: Modifier = Modifier) {
+fun CategoryIcon(category: AppCategory?, tint: Color, modifier: Modifier = Modifier, mostUsed: Boolean = false) {
     val strokePx = with(LocalDensity.current) { DarkIOSize.GlyphStroke.toPx() }
     Canvas(modifier.size(DarkIOSize.GlyphSize)) {
         val s = size.width / 24f
         fun x(v: Float) = v * s
         fun y(v: Float) = v * s
         val stroke = Stroke(strokePx, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        if (mostUsed) {
+            drawPath(Path().apply {
+                moveTo(x(12f), y(3.5f)); lineTo(x(14.6f), y(8.9f)); lineTo(x(20.5f), y(9.7f)); lineTo(x(16.2f), y(13.8f))
+                lineTo(x(17.3f), y(19.7f)); lineTo(x(12f), y(16.9f)); lineTo(x(6.7f), y(19.7f)); lineTo(x(7.8f), y(13.8f))
+                lineTo(x(3.5f), y(9.7f)); lineTo(x(9.4f), y(8.9f)); close()
+            }, tint, style = stroke)
+            return@Canvas
+        }
         when (category) {
             AppCategory.ALL -> listOf(Offset(x(3.5f), y(3.5f)), Offset(x(14.5f), y(3.5f)), Offset(x(3.5f), y(14.5f)), Offset(x(14.5f), y(14.5f))).forEach {
                 drawRoundRect(tint, it, Size(x(6f), y(6f)), CornerRadius(x(1.5f), y(1.5f)), stroke)

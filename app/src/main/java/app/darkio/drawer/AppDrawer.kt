@@ -59,6 +59,11 @@ import app.darkio.data.AppEntry
 import app.darkio.data.AppIconCache
 import app.darkio.data.Category
 import app.darkio.data.DEFAULT_CATEGORIES
+import app.darkio.data.MOST_USED_ID
+import app.darkio.data.Settings
+import app.darkio.data.appOrder
+import app.darkio.data.categoriesByUsage
+import app.darkio.data.mostUsedApps
 import app.darkio.data.packageName
 import app.darkio.data.usageOrder
 import app.darkio.ui.onVerticalSwipe
@@ -70,7 +75,7 @@ import app.darkio.ui.theme.DarkIOType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** App-skuffe: 4-kolonners gitter, søgning og kategori-bar, bundforankret. Gitteret scroller i hele sin højde og krymper til indholdet. [onDismiss] kaldes ved swipe ned, [onMenu] ved langt tryk på en app. I en kategori ligger de mest brugte efter [usage] (pr. pakkenavn; null = ikke hentet endnu) nederst. */
+/** App-skuffe: 4-kolonners gitter, søgning og kategori-bar, bundforankret. Gitteret scroller i hele sin højde og krymper til indholdet. [onDismiss] kaldes ved swipe ned, [onMenu] ved langt tryk på en app. [usage] (pr. pakkenavn; null = ikke hentet endnu) bruges efter valgene i [settings]: rækkefølgen af apps og kategorier og kategorien "mest brugte". */
 @Composable
 fun AppDrawer(
     apps: List<AppEntry>,
@@ -81,6 +86,7 @@ fun AppDrawer(
     elapsedRealtime: () -> Long = SystemClock::elapsedRealtime,
     categories: List<Category> = DEFAULT_CATEGORIES,
     usage: Map<String, Long>? = emptyMap(),
+    settings: Settings = Settings(),
 ) {
     // Svaret fra da skuffen åbnede holdes, så apps ikke flytter sig under fingeren.
     // En skuffe, som Android genskaber åben, kommer før brugsdata og overtager derfor det første svar.
@@ -92,18 +98,37 @@ fun AppDrawer(
     val openedUsage = heldUsage.orEmpty()
     var query by rememberSaveable { mutableStateOf("") }
     var selectedCategory by rememberSaveable { mutableStateOf(AppCategory.ALL.slug) }
-    // En slettet kategori sender skuffen til "alle". En tom liste er ikke indlæst endnu og må ikke nulstille valget.
-    if (selectedCategory != AppCategory.ALL.slug && categories.isNotEmpty() && categories.none { it.id == selectedCategory }) {
-        selectedCategory = AppCategory.ALL.slug
+    val mostUsed = remember(apps, openedUsage) { mostUsedApps(apps, openedUsage) }
+    val showMostUsed = settings.showMostUsed && mostUsed.isNotEmpty()
+    // Apps er kun med i nøglen som tom/ikke tom, så en app, der flyttes i en åben skuffe, ikke bytter om på ikonerne.
+    val orderedCategories = remember(categories, openedUsage, settings.categoriesByUsage, apps.isEmpty()) {
+        if (settings.categoriesByUsage) categoriesByUsage(categories, apps, openedUsage) else categories
     }
+    // En slettet kategori sender skuffen til "alle". En tom liste er ikke indlæst endnu og må ikke nulstille valget,
+    // og "mest brugte" må ikke forsvinde fra en genskabt skuffe, før apps og brugsdata er hentet.
+    val selectionGone = when (selectedCategory) {
+        AppCategory.ALL.slug -> false
+        MOST_USED_ID -> !settings.showMostUsed || (heldUsage != null && apps.isNotEmpty() && mostUsed.isEmpty())
+        else -> categories.isNotEmpty() && categories.none { it.id == selectedCategory }
+    }
+    if (selectionGone) selectedCategory = AppCategory.ALL.slug
     val selected = categories.firstOrNull { it.id == selectedCategory }
-    val selectedName = if (selected != null) categoryName(selected) else stringResource(AppCategory.ALL.labelRes)
-    val filteredApps = remember(apps, selectedCategory, openedUsage) {
-        if (selectedCategory == AppCategory.ALL.slug) apps
-        else apps.filter { it.category == selectedCategory }.sortedWith(usageOrder(openedUsage))
+    val selectedName = when {
+        selected != null -> categoryName(selected)
+        selectedCategory == MOST_USED_ID -> stringResource(R.string.category_most_used)
+        else -> stringResource(AppCategory.ALL.labelRes)
     }
-    // En kategori med brugsdata åbner i bunden ved de mest brugte; "alle" og resten beholder deres egen position.
-    val mostUsedLast = selectedCategory != AppCategory.ALL.slug && filteredApps.any { (openedUsage[it.packageName] ?: 0L) > 0L }
+    val filteredApps = remember(apps, selectedCategory, openedUsage, settings.sortByUsage) {
+        when (selectedCategory) {
+            AppCategory.ALL.slug -> apps
+            MOST_USED_ID -> mostUsed
+            else -> apps.filter { it.category == selectedCategory }
+                .sortedWith(if (settings.sortByUsage) usageOrder(openedUsage) else appOrder)
+        }
+    }
+    // En kategori sorteret efter brug åbner i bunden ved de mest brugte; "alle" og resten beholder deres egen position.
+    val sortedByUsage = selectedCategory == MOST_USED_ID || (selectedCategory != AppCategory.ALL.slug && settings.sortByUsage)
+    val mostUsedLast = sortedByUsage && filteredApps.any { (openedUsage[it.packageName] ?: 0L) > 0L }
     val results = remember(query, apps) { searchApps(apps, query) }
     val swipePx = with(LocalDensity.current) { DarkIOSize.TouchMin.toPx() }
     val latestDismiss by rememberUpdatedState(onDismiss)
@@ -192,8 +217,9 @@ fun AppDrawer(
                 .background(DarkIOColors.Line),
         )
         CategoryBar(
-            categories = categories,
+            categories = orderedCategories,
             selectedId = selectedCategory,
+            showMostUsed = showMostUsed,
             onSelectCategory = { selectedCategory = it },
             modifier = Modifier.fillMaxWidth().testTag("categoryBar"),
         )

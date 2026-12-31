@@ -73,7 +73,15 @@ data class Settings(
     val workZenRuleId: String? = null,
     val bedtimeStartMinutes: Int = DEFAULT_BEDTIME_START_MINUTES,
     val bedtimeEndMinutes: Int = DEFAULT_BEDTIME_END_MINUTES,
+    /** Kategoriernes apps efter brug (F8); ellers alfabetisk. */
+    val sortByUsage: Boolean = true,
+    /** 7 eller 30 hele dage til og med i går. */
+    val usagePeriodDays: Int = 30,
+    val categoriesByUsage: Boolean = false,
+    val showMostUsed: Boolean = false,
 ) {
+    val usesUsage: Boolean get() = sortByUsage || categoriesByUsage || showMostUsed
+
     /** Skridtmålet holdes mellem 1.000 og 50.000. */
     fun withStepGoal(goal: Long) = copy(stepGoal = goal.coerceIn(MIN_STEP_GOAL, MAX_STEP_GOAL))
 
@@ -93,6 +101,10 @@ private val WorkCalendarIdsKey = stringSetPreferencesKey("work_calendar_ids")
 private val WorkZenRuleIdKey = stringPreferencesKey("work_zen_rule_id")
 private val BedtimeStartMinutesKey = intPreferencesKey("bedtime_start_minutes")
 private val BedtimeEndMinutesKey = intPreferencesKey("bedtime_end_minutes")
+private val SortByUsageKey = booleanPreferencesKey("sort_by_usage")
+private val UsagePeriodDaysKey = intPreferencesKey("usage_period_days")
+private val CategoriesByUsageKey = booleanPreferencesKey("categories_by_usage")
+private val ShowMostUsedKey = booleanPreferencesKey("show_most_used")
 val WorkRowSeededKey = booleanPreferencesKey("work_row_seeded")
 
 /** Mangler nøglen (første start, eller ældre installation), er arbejdsrækken ikke seedet endnu. */
@@ -123,6 +135,10 @@ private fun Preferences.toSettings() = Settings(
     workZenRuleId = this[WorkZenRuleIdKey],
     bedtimeStartMinutes = this[BedtimeStartMinutesKey] ?: DEFAULT_BEDTIME_START_MINUTES,
     bedtimeEndMinutes = this[BedtimeEndMinutesKey] ?: DEFAULT_BEDTIME_END_MINUTES,
+    sortByUsage = this[SortByUsageKey] ?: true,
+    usagePeriodDays = if (this[UsagePeriodDaysKey] == 7) 7 else 30,
+    categoriesByUsage = this[CategoriesByUsageKey] ?: false,
+    showMostUsed = this[ShowMostUsedKey] ?: false,
 )
 
 /** Mangler en nøgle (første start, eller ældre installation), gælder standarden: lime, alle kort til, 10.000 skridt, toning 80 %. */
@@ -159,6 +175,10 @@ suspend fun DataStore<Preferences>.updateSettings(change: (Settings) -> Settings
         }
         if (new.bedtimeStartMinutes != old.bedtimeStartMinutes) p[BedtimeStartMinutesKey] = new.bedtimeStartMinutes
         if (new.bedtimeEndMinutes != old.bedtimeEndMinutes) p[BedtimeEndMinutesKey] = new.bedtimeEndMinutes
+        if (new.sortByUsage != old.sortByUsage) p[SortByUsageKey] = new.sortByUsage
+        if (new.usagePeriodDays != old.usagePeriodDays) p[UsagePeriodDaysKey] = new.usagePeriodDays
+        if (new.categoriesByUsage != old.categoriesByUsage) p[CategoriesByUsageKey] = new.categoriesByUsage
+        if (new.showMostUsed != old.showMostUsed) p[ShowMostUsedKey] = new.showMostUsed
     }
 }
 

@@ -23,7 +23,7 @@ class AppUsageTest {
         daily: List<UsageSpan> = emptyList(),
         now: String = "2026-12-30T12:00",
         days: Int = 30,
-    ) = usageByPackage(weekly, daily, at(now), days)
+    ) = usageByPackage(weekly, daily, at(now), days, "app.darkio")
 
     @Test
     fun sameAnswerJustAfterAndJustBeforeMidnightAlsoWhenAnAppWasJustUsed() {
@@ -31,6 +31,13 @@ class AppUsageTest {
         val today = span("b", "2026-12-30T00:00", "2026-12-30T23:58", 99)
         assertEquals(mapOf("a" to 10L), usage(daily = daily, now = "2026-12-30T00:01"))
         assertEquals(mapOf("a" to 10L), usage(daily = daily + today, now = "2026-12-30T23:59"))
+    }
+
+    @Test
+    fun darkIOsOwnTimeAsLauncherIsLeftOut() {
+        val weekly = listOf(span("app.darkio", "2026-12-14T03:00", "2026-12-21T03:00", 900))
+        val daily = listOf(span("app.darkio", "2026-12-28T03:00", "2026-12-29T03:00", 900), span("a", "2026-12-28T03:00", "2026-12-29T03:00", 1))
+        assertEquals(mapOf("a" to 1L), usage(weekly, daily))
     }
 
     @Test
@@ -122,9 +129,9 @@ class AppUsageTest {
     private var access = true
     private var queries = 0
     private var result: () -> Map<String, Long> = { mapOf("a" to 1L) }
-    private val daily = DailyUsage(hasAccess = { access }, query = { queries++; result() })
+    private val daily = DailyUsage(hasAccess = { access }, query = { _, _ -> queries++; result() })
 
-    private fun load(now: String) = runBlocking { daily.load(at(now)) }
+    private fun load(now: String) = runBlocking { daily.load(at(now), 30) }
 
     @Test
     fun queriesAtMostOncePerDay() {

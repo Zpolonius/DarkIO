@@ -180,12 +180,15 @@ fun HomeScreen(
         sharedFocusUsageCache.invalidateToday()
     }
     val now = remember(nowProvider, resumeTick) { nowProvider() }
-    // Brugsdata til skuffens kategorier hentes, når hjem vises, så skuffen aldrig venter på dem.
+    // Brugsdata til skuffen hentes, når hjem vises eller perioden ændres, så skuffen aldrig venter på dem.
     val usageSource = remember(context, dailyUsage) {
-        dailyUsage ?: DailyUsage({ hasUsageStatsPermission(context) }, { queryAppUsage(context, it) })
+        dailyUsage ?: DailyUsage({ hasUsageStatsPermission(context) }, { now, days -> queryAppUsage(context, now, days) })
     }
-    var appUsage by remember { mutableStateOf<Map<String, Long>?>(null) }
-    LaunchedEffect(resumeTick) { appUsage = usageSource.load(nowProvider()) }
+    // null = ikke hentet endnu; en ny periode må ikke vise den gamles svar.
+    var appUsage by remember(settings.usagePeriodDays) { mutableStateOf<Map<String, Long>?>(null) }
+    LaunchedEffect(resumeTick, settings.usagePeriodDays, settings.usesUsage) {
+        appUsage = if (settings.usesUsage) usageSource.load(nowProvider(), settings.usagePeriodDays) else emptyMap()
+    }
     val isWorkHours = remember(settings, now) { isWorkHours(settings, now) }
     val actualFilterProvider = remember(interruptionFilterProvider, context) {
         interruptionFilterProvider ?: { getInterruptionFilter(context) }
@@ -309,6 +312,7 @@ fun HomeScreen(
             requestAccess = requestAccess,
             calendarsOverride = calendarsOverride,
             scrollToWorkHours = scrollToWorkHours,
+            hasUsageAccess = usageSource.hasAccess,
         )
         return
     }
@@ -678,6 +682,7 @@ fun HomeScreen(
                 elapsedRealtime = elapsedRealtime,
                 categories = apps.categories,
                 usage = appUsage,
+                settings = settings,
             )
         }
         if (mediaPickerOpen || timerPickerOpen) {
@@ -690,6 +695,7 @@ fun HomeScreen(
                 onDismiss = closePicker,
                 categories = apps.categories,
                 usage = appUsage,
+                settings = settings,
                 modifier = Modifier.align(Alignment.BottomCenter).statusBarsPadding().imePadding().heightIn(max = maxHeight * DarkIOSize.DrawerMaxFraction).testTag(if (timerPickerOpen) "timerPicker" else "mediaPicker"),
             )
         }

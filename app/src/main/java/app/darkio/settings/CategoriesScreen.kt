@@ -74,8 +74,8 @@ fun CategoriesScreen(
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
     var deletingId by rememberSaveable { mutableStateOf<String?>(null) }
     val names = categories.associate { it.id to categoryName(it) }
-    val allName = stringResource(AppCategory.ALL.labelRes)
-    fun taken(id: String) = names.filterKeys { it != id }.values + allName
+    val fixedNames = listOf(stringResource(AppCategory.ALL.labelRes), stringResource(R.string.category_most_used))
+    fun taken(id: String) = names.filterKeys { it != id }.values + fixedNames
     BackHandler(enabled = editingId != null) { editingId = null }
     Box(modifier.fillMaxSize()) {
         Column(
