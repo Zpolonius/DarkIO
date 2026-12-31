@@ -223,6 +223,7 @@ fun HomeScreen(
     }
     var mediaPickerOpen by rememberSaveable { mutableStateOf(false) }
     var timerPickerOpen by rememberSaveable { mutableStateOf(false) }
+    var menuAppId by rememberSaveable { mutableStateOf<String?>(null) }
     var hiddenOpen by rememberSaveable { mutableStateOf(false) }
     var workoutOpen by rememberSaveable { mutableStateOf(false) }
     var categoriesOpen by rememberSaveable { mutableStateOf(false) }
@@ -234,6 +235,10 @@ fun HomeScreen(
     LaunchedEffect(fyraftenError) { if (fyraftenError) { delay(5000); fyraftenError = false } }
     LaunchedEffect(homeSignal) {
         if (homeSignal > 0) {
+            drawerOpen = false
+            mediaPickerOpen = false
+            timerPickerOpen = false
+            menuAppId = null
             settingsOpen = false
             scrollToWorkHours = false
             hiddenOpen = false
@@ -256,7 +261,6 @@ fun HomeScreen(
             settingsOpen = true
         }
     }
-    var menuAppId by rememberSaveable { mutableStateOf<String?>(null) }
     val dock = remember(apps.visible, apps.favoriteSlots) { dockSlots(apps.visible, apps.favoriteSlots) }
     var dockFull by remember { mutableStateOf(false) }
     LaunchedEffect(dockFull) { if (dockFull) { delay(3000); dockFull = false } }

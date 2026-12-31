@@ -10,12 +10,18 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import androidx.test.platform.app.InstrumentationRegistry
@@ -51,7 +57,7 @@ class HomePagesUiTest {
     @Before @After
     fun clearCardCache() = dashboardCardCache.clear()
 
-    private fun show(settings: Settings = Settings()) {
+    private fun show(settings: Settings = Settings(), hasTimer: Boolean = true) {
         rule.setContent {
             HomeScreen(
                 apps = splitApps(listOf(alfa), emptySet()).copy(favoriteSlots = mapOf(alfa.id to 0), shortcutSlots = mapOf(4 to mapOf(alfa.id to 1))),
@@ -68,6 +74,7 @@ class HomePagesUiTest {
                     topApps = List(3) { TopAppUsage("app$it", "App $it", 60_000L) },
                 ),
                 settings = settings,
+                canSetTimer = { hasTimer },
             )
         }
     }
@@ -166,6 +173,51 @@ class HomePagesUiTest {
         rule.waitForIdle()
         rule.onNodeWithTag("page0").assertIsDisplayed()
         assertOnlySelected(0)
+    }
+
+    /** Trykker Hjem og tjekker, at [tag] er væk, og side 1 kan ses. */
+    private fun assertHomeCloses(tag: String) {
+        rule.onNodeWithTag(tag).assertIsDisplayed()
+        homeSignal++
+        rule.waitForIdle()
+        rule.onNodeWithTag(tag).assertDoesNotExist()
+        rule.onNodeWithTag("page0").assertIsDisplayed()
+        assertOnlySelected(0)
+    }
+
+    @Test
+    fun homeClosesDrawer() {
+        show()
+        rule.onNodeWithTag("homePager").performTouchInput { swipeUp() }
+        assertHomeCloses("drawerGrid")
+    }
+
+    @Test
+    fun homeClosesAppMenuAndDrawer() {
+        show()
+        rule.onNodeWithTag("homePager").performTouchInput { swipeUp() }
+        rule.onNode(hasText("Alfa") and hasAnyAncestor(hasTestTag("drawerGrid"))).performTouchInput { longClick() }
+        assertHomeCloses("appMenu")
+        rule.onNodeWithTag("drawerGrid").assertDoesNotExist()
+    }
+
+    @Test
+    fun homeClosesMediaPicker() {
+        show()
+        goTo(3)
+        rule.onNodeWithTag("mediaAdd").performClick()
+        assertHomeCloses("mediaPicker")
+    }
+
+    @Test
+    fun homeClosesTimerPicker() {
+        show(hasTimer = false)
+        goTo(4)
+        rule.waitUntil(5_000) {
+            rule.onAllNodesWithText(context.getString(R.string.pomodoro_pick_app)).fetchSemanticsNodes().isNotEmpty()
+        }
+        rule.onNodeWithTag("pomodoroButton").performClick()
+        assertHomeCloses("timerPicker")
     }
 
     @Test
