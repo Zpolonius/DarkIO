@@ -85,6 +85,7 @@ suspend fun <T> loadCard(load: suspend () -> CardState<T>): CardState<T> =
  * Kort med fælles ramme. Data hentes kun mens hjemskærmen er synlig (STARTED); der kører intet, når den er skjult (N10).
  * Er [refreshAfterMs] sat, hentes der igen efter så mange ms, så længe skærmen er synlig.
  * Med [cacheKey] vises kortets sidste indhold fra i dag straks, til frisk data erstatter det; [today] kan udskiftes i tests.
+ * [below] tegnes efter rammen, når der er indhold (et selvstændigt kort på samme data).
  * Med [initial] tegnes kortet synkront i første frame uden indlæsningstilstand.
  */
 @Composable
@@ -101,6 +102,7 @@ fun <T> LoadedCard(
     today: () -> LocalDate = LocalDate::now,
     initial: (() -> CardState<T>)? = null,
     contentModifier: (T) -> Modifier = { Modifier },
+    below: @Composable (T) -> Unit = {},
     content: @Composable (T) -> Unit,
 ) {
     var state by remember {
@@ -170,6 +172,7 @@ fun <T> LoadedCard(
             null -> Unit
         }
     }
+    (state as? CardState.Content<T>)?.let { below(it.value) }
 }
 
 @Composable

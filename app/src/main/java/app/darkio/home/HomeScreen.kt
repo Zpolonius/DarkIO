@@ -33,6 +33,8 @@ import androidx.compose.foundation.layout.systemGestures
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -271,6 +273,7 @@ fun HomeScreen(
     LaunchedEffect(page) { rowFull = false }
     var bottomHeight by remember { mutableStateOf(0.dp) }
     var shortcutsHeight by remember { mutableStateOf(DarkIOSize.IconTile + DarkIOSpace.S3 * 2) }
+    var balanceLabelHeight by remember { mutableStateOf(0.dp) }
     val density = LocalDensity.current
     val menuApp = menuAppId?.let { id -> apps.visible.firstOrNull { it.id == id } }
     if (menuApp == null) menuAppId = null
@@ -456,13 +459,16 @@ fun HomeScreen(
                                 onLongClick = { if (canOpenSettings) settingsOpen = true },
                             )
                         } else if (p == BALANCE_PAGE) {
+                            // Kortene slutter over mærkatet og Pomodoro; kun når de ikke kan være der, rulles de (lodrette swipes går ellers til hjemskærmen).
+                            val scroll = rememberScrollState()
                             Column(
                                 Modifier
                                     .align(Alignment.TopCenter)
                                     .testTag("homeCards")
                                     .fillMaxWidth()
                                     .padding(horizontal = DarkIOSpace.S5)
-                                    .padding(top = DarkIOSpace.TopInset),
+                                    .padding(top = DarkIOSpace.TopInset, bottom = balanceLabelHeight + DarkIOSpace.S2)
+                                    .verticalScroll(scroll, enabled = scroll.maxValue in 1 until Int.MAX_VALUE),
                             ) {
                                 if (HomeCard.Focus in settings.cards) FocusCard(
                                     loadFocus = focusOverride?.let { data -> { data } },
@@ -490,7 +496,9 @@ fun HomeScreen(
                         // Fast plads over sideprikkerne; på glas, så den kan læses på lyse billeder (N8).
                         // Medier-siden har brug for pladsen nederst (F15) og viser intet navn; TalkBack får det fra sideprikken.
                         if (p != MEDIA_PAGE) Column(
-                            modifier = Modifier.align(Alignment.BottomCenter),
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .then(if (p == BALANCE_PAGE) Modifier.onSizeChanged { balanceLabelHeight = with(density) { it.height.toDp() } } else Modifier),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(DarkIOSpace.S2),
                         ) {
@@ -515,6 +523,21 @@ fun HomeScreen(
                                         stringResource(R.string.work_fyraften_button),
                                         style = DarkIOType.Button.copy(color = DarkIOColors.Ink),
                                     )
+                                }
+                            }
+                            // Tommelfingerzonen (F15): slår fokus-kortet til igen, når det er slået fra i Indstillinger.
+                            if (p == BALANCE_PAGE && HomeCard.Focus !in settings.cards) {
+                                Box(
+                                    modifier = Modifier
+                                        .testTag("showScreenTimeButton")
+                                        .heightIn(min = DarkIOSize.TouchMin)
+                                        .clip(DarkIOShapes.Pill)
+                                        .background(DarkIOColors.SurfaceGlass)
+                                        .clickable(role = Role.Button) { onSettingsChange { it.copy(cards = it.cards + HomeCard.Focus) } }
+                                        .padding(horizontal = DarkIOSpace.S4, vertical = DarkIOSpace.S2),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    BasicText(stringResource(R.string.focus_show_screen_time), style = DarkIOType.Button.copy(color = DarkIOColors.Ink))
                                 }
                             }
                             if (p == 0 && fyraftenError) {

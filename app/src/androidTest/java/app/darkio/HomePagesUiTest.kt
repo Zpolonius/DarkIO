@@ -234,7 +234,7 @@ class HomePagesUiTest {
         show()
         goTo(4)
         rule.onNodeWithTag("focusScreenTime", useUnmergedTree = true).assertIsDisplayed()
-        rule.onNodeWithTag("focusDifference", useUnmergedTree = true).assertDoesNotExist()
+        rule.onNodeWithTag("focusHourlyChart", useUnmergedTree = true).assertDoesNotExist()
         rule.onNodeWithTag("focusCard").performClick()
         rule.waitForIdle()
         rule.onNodeWithTag("focusDifference", useUnmergedTree = true).assertIsDisplayed()
@@ -244,7 +244,7 @@ class HomePagesUiTest {
         assertTrue(cardBottom <= rule.onNodeWithTag("page4").getUnclippedBoundsInRoot().top)
         rule.onNodeWithTag("focusCard").performClick()
         rule.waitForIdle()
-        rule.onNodeWithTag("focusDifference", useUnmergedTree = true).assertDoesNotExist()
+        rule.onNodeWithTag("focusHourlyChart", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test

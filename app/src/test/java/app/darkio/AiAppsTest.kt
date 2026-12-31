@@ -214,16 +214,15 @@ class AiAppsTest {
             events.filter { it.timestampMillis in startMs..endMs }
         }
 
-        // Fokus-kortet henter dagens (og gårsdagens) hændelser
+        // Fokus-kortet henter ugens dage (6 viste + 1 ekstra) og dagens hændelser
         queryFocusDataWithSource(
             now = nowFocus,
             zoneId = zone,
             excludedPackage = "app.darkio",
-            includeDetails = false,
             cache = cache,
             queryEvents = eventSource,
         )
-        assertEquals(2, eventQueries.size)
+        assertEquals(8, eventQueries.size)
 
         // Byg-siden henter AI-brugsdata i samme minut: må IKKE lave et nyt dagens event-opslag
         val usageMap = queryAiUsageStatsWithSources(
@@ -240,7 +239,7 @@ class AiAppsTest {
         )
 
         // 0 ekstra event-opslag, kun 1 30-dages opslag til sidst brugt
-        assertEquals(2, eventQueries.size)
+        assertEquals(8, eventQueries.size)
         assertEquals(1, recentQueries.size)
         assertEquals(nowBuild.minus(30, java.time.temporal.ChronoUnit.DAYS).toEpochMilli(), recentQueries[0].first)
         assertEquals(nowBuild.toEpochMilli(), recentQueries[0].second)
